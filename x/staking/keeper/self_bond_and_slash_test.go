@@ -1,0 +1,211 @@
+package keeper_test
+
+import (
+	"testing"
+
+	"cosmossdk.io/math"
+	"github.com/cosmos/cosmos-sdk/crypto/keys/ed25519"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
+	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
+	"github.com/stretchr/testify/require"
+
+	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
+	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
+	"github.com/atoshi-chain/atoshi/v20/x/staking/keeper"
+	tokenomicstypes "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types"
+)
+
+func createTestValidator(
+	t *testing.T,
+	nw *network.UnitTestNetwork,
+	ctx sdk.Context,
+	accAddr sdk.AccAddress,
+	selfAmt math.Int,
+) sdk.ValAddress {
+	t.Helper()
+	valAddr := sdk.ValAddress(accAddr)
+	consPriv := ed25519.GenPrivKey()
+
+	msg, err := stakingtypes.NewMsgCreateValidator(
+		valAddr.String(),
+		consPriv.PubKey(),
+		sdk.NewCoin(nw.GetBaseDenom(), selfAmt),
+		stakingtypes.Description{Moniker: "val"},
+		stakingtypes.NewCommissionRates(
+			math.LegacyNewDecWithPrec(5, 2),
+			math.LegacyNewDecWithPrec(20, 2),
+			math.LegacyNewDecWithPrec(1, 2),
+		),
+		math.OneInt(),
+	)
+	require.NoError(t, err)
+
+	msgServer := keeper.NewMsgServerImpl(&nw.App.StakingKeeper)
+	_, err = msgServer.CreateValidator(ctx, msg)
+	require.NoError(t, err)
+	return valAddr
+}
+
+func TestSelfBondConsensusPower_RanksStrictlyBySelfStake(t *testing.T) {
+	kr := testkeyring.New(4)
+	nw := network.NewUnitTestNetwork(network.WithPreFundedAccounts(kr.GetAllAccAddrs()...))
+	ctx := nw.GetContext()
+	app := nw.App
+	denom := nw.GetBaseDenom()
+
+	// Disable the chain-wide 100M floor so small test figures are clean to read.
+	tp := app.TokenomicsKeeper.GetParams(ctx)
+	tp.ValidatorMinSelfDelegation = math.ZeroInt()
+	require.NoError(t, app.TokenomicsKeeper.SetParams(ctx, tp))
+
+	// Fund accounts richly.
+	for i := 0; i < 4; i++ {
+		require.NoError(t, nw.FundAccount(kr.GetAccAddr(i), sdk.NewCoins(sdk.NewCoin(denom, math.NewIntWithDecimal(200_000, 18)))))
+	}
+
+	// Create 3 new validators:
+	//   ValA: 200 ATOS self-stake + 100,000 ATOS delegator stake (highest total, LOWEST self-stake)
+	//   ValB: 500 ATOS self-stake + 0 delegator stake
+	//   ValC: 300 ATOS self-stake + 0 delegator stake
+	valA := createTestValidator(t, nw, ctx, kr.GetAccAddr(0), math.NewIntWithDecimal(200, 18))
+	valB := createTestValidator(t, nw, ctx, kr.GetAccAddr(1), math.NewIntWithDecimal(500, 18))
+	valC := createTestValidator(t, nw, ctx, kr.GetAccAddr(2), math.NewIntWithDecimal(300, 18))
+
+	// Whale delegator (account 3) delegates 100,000 ATOS to ValA.
+	msgServer := keeper.NewMsgServerImpl(&app.StakingKeeper)
+	_, err := msgServer.Delegate(ctx, &stakingtypes.MsgDelegate{
+		DelegatorAddress: kr.GetAccAddr(3).String(),
+		ValidatorAddress: valA.String(),
+		Amount:           sdk.NewCoin(denom, math.NewIntWithDecimal(100_000, 18)),
+	})
+	require.NoError(t, err)
+
+	// Cap MaxValidators = 2 and turn on self-bond-only consensus power.
+	// Note: the unit test network also has 1 genesis validator; jail it so our
+	// 3 test validators compete cleanly for the 2 active slots.
+	existingVals, err := app.StakingKeeper.GetAllValidators(ctx)
+	require.NoError(t, err)
+	for _, v := range existingVals {
+		if v.OperatorAddress != valA.String() && v.OperatorAddress != valB.String() && v.OperatorAddress != valC.String() {
+			consAddr, err := v.GetConsAddr()
+			require.NoError(t, err)
+			require.NoError(t, app.StakingKeeper.Jail(ctx, consAddr))
+		}
+	}
+
+	sp, err := app.StakingKeeper.GetParams(ctx)
+	require.NoError(t, err)
+	sp.MaxValidators = 2
+	require.NoError(t, app.StakingKeeper.SetParams(ctx, sp))
+	require.NoError(t, app.StakingKeeper.SetSelfBondPowerEnabled(ctx, true))
+
+	updates, err := app.StakingKeeper.EndBlocker(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, updates)
+
+	// Verify ValB (500) and ValC (300) are Bonded; ValA (200 self / 100,200 total) is NOT Bonded!
+	vA, err := app.StakingKeeper.GetValidator(ctx, valA)
+	require.NoError(t, err)
+	vB, err := app.StakingKeeper.GetValidator(ctx, valB)
+	require.NoError(t, err)
+	vC, err := app.StakingKeeper.GetValidator(ctx, valC)
+	require.NoError(t, err)
+
+	require.True(t, vB.IsBonded(), "ValB (500 self) must be bonded")
+	require.True(t, vC.IsBonded(), "ValC (300 self) must be bonded")
+	require.False(t, vA.IsBonded(), "ValA (200 self, 100,200 total) must NOT beat higher self-bond validators")
+
+	// Verify LastValidatorPower matches self-bond strictly (500 and 300).
+	pB, err := app.StakingKeeper.GetLastValidatorPower(ctx, valB)
+	require.NoError(t, err)
+	pC, err := app.StakingKeeper.GetLastValidatorPower(ctx, valC)
+	require.NoError(t, err)
+	require.Equal(t, int64(500), pB)
+	require.Equal(t, int64(300), pC)
+
+	totalPower, err := app.StakingKeeper.GetLastTotalPower(ctx)
+	require.NoError(t, err)
+	require.Equal(t, math.NewInt(800), totalPower)
+}
+
+func TestSlash_ConfiscatesOnlyActualSelfStakeToSlashPoolAndNeverHaltsOnUnbonded(t *testing.T) {
+	kr := testkeyring.New(2)
+	nw := network.NewUnitTestNetwork(network.WithPreFundedAccounts(kr.GetAllAccAddrs()...))
+	ctx := nw.GetContext()
+	app := nw.App
+	denom := nw.GetBaseDenom()
+
+	tp := app.TokenomicsKeeper.GetParams(ctx)
+	tp.ValidatorMinSelfDelegation = math.ZeroInt()
+	require.NoError(t, app.TokenomicsKeeper.SetParams(ctx, tp))
+
+	for i := 0; i < 2; i++ {
+		require.NoError(t, nw.FundAccount(kr.GetAccAddr(i), sdk.NewCoins(sdk.NewCoin(denom, math.NewIntWithDecimal(50_000, 18)))))
+	}
+
+	// Val has 1,000 ATOS self-stake + 9,000 ATOS third-party delegation = 10,000 total.
+	selfAmt := math.NewIntWithDecimal(1_000, 18)
+	delAmt := math.NewIntWithDecimal(9_000, 18)
+	valAddr := createTestValidator(t, nw, ctx, kr.GetAccAddr(0), selfAmt)
+
+	msgServer := keeper.NewMsgServerImpl(&app.StakingKeeper)
+	_, err := msgServer.Delegate(ctx, &stakingtypes.MsgDelegate{
+		DelegatorAddress: kr.GetAccAddr(1).String(),
+		ValidatorAddress: valAddr.String(),
+		Amount:           sdk.NewCoin(denom, delAmt),
+	})
+	require.NoError(t, err)
+
+	// Run EndBlocker so the validator becomes Bonded.
+	_, err = app.StakingKeeper.EndBlocker(ctx)
+	require.NoError(t, err)
+
+	val, err := app.StakingKeeper.GetValidator(ctx, valAddr)
+	require.NoError(t, err)
+	require.True(t, val.IsBonded())
+	consAddr, err := val.GetConsAddr()
+	require.NoError(t, err)
+
+	supplyBefore := app.BankKeeper.GetSupply(ctx, denom).Amount
+
+	// Double-sign 1% slash (passing inflated consensus power=10_000 to verify
+	// the penalty is calculated strictly from actual self-stake=1,000, NOT power!).
+	slashFactor := math.LegacyNewDecWithPrec(1, 2) // 1%
+	confiscated, err := app.StakingKeeper.SlashWithInfractionReason(
+		ctx, consAddr, ctx.BlockHeight(), 10_000, slashFactor, stakingtypes.Infraction_INFRACTION_DOUBLE_SIGN,
+	)
+	require.NoError(t, err)
+
+	expectedFine := math.NewIntWithDecimal(10, 18) // 1% of 1,000 self-stake
+	require.Equal(t, expectedFine, confiscated, "fine must be 1%% of actual self-stake (10 ATOS), not total stake")
+
+	// 1. Third-party delegator lost ZERO wei.
+	valAfter, err := app.StakingKeeper.GetValidator(ctx, valAddr)
+	require.NoError(t, err)
+	thirdPartyDel, err := app.StakingKeeper.GetDelegation(ctx, kr.GetAccAddr(1), valAddr)
+	require.NoError(t, err)
+	thirdPartyTokens := valAfter.TokensFromShares(thirdPartyDel.Shares).TruncateInt()
+	require.Equal(t, delAmt, thirdPartyTokens, "third-party delegator must lose 0 wei")
+
+	// 2. Validator's own self-stake dropped by exactly 10 ATOS.
+	selfAfter, err := app.StakingKeeper.SelfBondTokens(ctx, valAfter)
+	require.NoError(t, err)
+	require.Equal(t, selfAmt.Sub(expectedFine), selfAfter)
+
+	// 3. slash_pool holds the confiscated 10 ATOS and total supply did not shrink.
+	slashPoolAddr := authtypes.NewModuleAddress(tokenomicstypes.SlashPoolName)
+	require.Equal(t, expectedFine, app.BankKeeper.GetBalance(ctx, slashPoolAddr, denom).Amount)
+	require.Equal(t, supplyBefore, app.BankKeeper.GetSupply(ctx, denom).Amount, "supply must stay intact")
+
+	// 4. Regression (audit): slashing an already-unbonded validator must return (0, nil), never halt!
+	unbondedVal := valAfter
+	unbondedVal.Status = stakingtypes.Unbonded
+	require.NoError(t, app.StakingKeeper.SetValidator(ctx, unbondedVal))
+
+	conf2, err := app.StakingKeeper.SlashWithInfractionReason(
+		ctx, consAddr, ctx.BlockHeight(), 1_000, slashFactor, stakingtypes.Infraction_INFRACTION_DOWNTIME,
+	)
+	require.NoError(t, err, "slashing an unbonded validator must never error and halt BeginBlock")
+	require.True(t, conf2.IsZero())
+}

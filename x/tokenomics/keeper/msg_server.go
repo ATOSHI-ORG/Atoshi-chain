@@ -7,9 +7,12 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"strconv"
+	"time"
 
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
 
 	tokenomicstypes "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types"
 )
@@ -81,6 +84,130 @@ func (k msgServer) UpdateParams(goCtx context.Context, msg *tokenomicstypes.MsgU
 	}
 	ctx.EventManager().EmitEvent(sdk.NewEvent(tokenomicstypes.EventTypeUpdateParams))
 	return &tokenomicstypes.MsgUpdateParamsResponse{}, nil
+}
+
+const (
+	defaultForceJailDuration = 24 * time.Hour
+)
+
+// SpendSlashPool transfers confiscated validator self-stake from slash_pool to
+// a governance-designated recipient.
+func (k msgServer) SpendSlashPool(goCtx context.Context, msg *tokenomicstypes.MsgSpendSlashPool) (*tokenomicstypes.MsgSpendSlashPoolResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	if k.GetAuthority() != msg.Authority {
+		return nil, fmt.Errorf("unauthorized: expected %s, got %s", k.GetAuthority(), msg.Authority)
+	}
+	recipient, err := sdk.AccAddressFromBech32(msg.Recipient)
+	if err != nil {
+		return nil, fmt.Errorf("invalid recipient %q: %w", msg.Recipient, err)
+	}
+	if !msg.Amount.IsValid() || !msg.Amount.IsAllPositive() {
+		return nil, fmt.Errorf("spend amount must be valid and positive, got %s", msg.Amount)
+	}
+
+	if err := k.bankKeeper.SendCoinsFromModuleToAccount(ctx, tokenomicstypes.SlashPoolName, recipient, msg.Amount); err != nil {
+		return nil, err
+	}
+
+	ctx.EventManager().EmitEvent(sdk.NewEvent(
+		tokenomicstypes.EventTypeSpendSlashPool,
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyRecipient, msg.Recipient),
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyAmount, msg.Amount.String()),
+	))
+	return &tokenomicstypes.MsgSpendSlashPoolResponse{}, nil
+}
+
+// ForceJail allows governance to forcefully jail (or permanently tombstone) a
+// validator. The validator is immediately marked jailed in x/staking (so it is
+// evicted from the CometBFT active set at the next EndBlock) and locked out in
+// x/slashing until JailUntil (or permanently when Tombstone=true).
+func (k msgServer) ForceJail(goCtx context.Context, msg *tokenomicstypes.MsgForceJail) (*tokenomicstypes.MsgForceJailResponse, error) {
+	ctx := sdk.UnwrapSDKContext(goCtx)
+	if k.GetAuthority() != msg.Authority {
+		return nil, fmt.Errorf("unauthorized: expected %s, got %s", k.GetAuthority(), msg.Authority)
+	}
+	if msg.JailDurationSeconds < 0 {
+		return nil, fmt.Errorf("jail_duration_seconds must be non-negative, got %d", msg.JailDurationSeconds)
+	}
+
+	valAddr, err := sdk.ValAddressFromBech32(msg.ValidatorAddress)
+	if err != nil {
+		return nil, fmt.Errorf("invalid validator address %q: %w", msg.ValidatorAddress, err)
+	}
+	validator, err := k.stakingKeeper.GetValidator(ctx, valAddr)
+	if err != nil {
+		return nil, fmt.Errorf("validator %s not found: %w", msg.ValidatorAddress, err)
+	}
+	consAddrBz, err := validator.GetConsAddr()
+	if err != nil {
+		return nil, err
+	}
+	consAddr := sdk.ConsAddress(consAddrBz)
+
+	// Jail in x/staking if not already jailed (allows governance to extend jail
+	// or upgrade an already-jailed validator to a permanent tombstone).
+	if !validator.IsJailed() {
+		if err := k.stakingKeeper.Jail(ctx, consAddr); err != nil {
+			return nil, err
+		}
+	}
+
+	var jailUntil time.Time
+	if msg.Tombstone {
+		jailUntil = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
+	} else {
+		dur := defaultForceJailDuration
+		if msg.JailDurationSeconds > 0 {
+			dur = time.Duration(msg.JailDurationSeconds) * time.Second
+		}
+		jailUntil = ctx.BlockTime().Add(dur)
+	}
+
+	if k.slashingKeeper != nil {
+		// Ensure ValidatorSigningInfo exists even if the validator has never
+		// entered the active set yet, so JailUntil / Tombstone cannot fail.
+		if _, err := k.slashingKeeper.GetValidatorSigningInfo(ctx, consAddr); err != nil {
+			initInfo := slashingtypes.NewValidatorSigningInfo(
+				consAddr,
+				ctx.BlockHeight(),
+				0,
+				jailUntil,
+				false,
+				0,
+			)
+			if err := k.slashingKeeper.SetValidatorSigningInfo(ctx, consAddr, initInfo); err != nil {
+				return nil, err
+			}
+		}
+
+		if err := k.slashingKeeper.JailUntil(ctx, consAddr, jailUntil); err != nil {
+			return nil, err
+		}
+		if msg.Tombstone && !k.slashingKeeper.IsTombstoned(ctx, consAddr) {
+			if err := k.slashingKeeper.Tombstone(ctx, consAddr); err != nil {
+				return nil, err
+			}
+		}
+	}
+
+	k.Logger(ctx).Info(
+		"governance force-jailed validator",
+		"validator", msg.ValidatorAddress,
+		"cons_addr", consAddr.String(),
+		"jail_until", jailUntil.UTC().Format(time.RFC3339),
+		"tombstone", msg.Tombstone,
+		"reason", msg.Reason,
+	)
+	ctx.EventManager().EmitEvent(sdk.NewEvent(
+		tokenomicstypes.EventTypeForceJail,
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyValidator, msg.ValidatorAddress),
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyConsAddr, consAddr.String()),
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyJailUntil, jailUntil.UTC().Format(time.RFC3339)),
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyTombstone, strconv.FormatBool(msg.Tombstone)),
+		sdk.NewAttribute(tokenomicstypes.AttributeKeyReason, msg.Reason),
+	))
+
+	return &tokenomicstypes.MsgForceJailResponse{}, nil
 }
 
 // migrationLeafHash computes the canonical Merkle leaf for a migration claim.

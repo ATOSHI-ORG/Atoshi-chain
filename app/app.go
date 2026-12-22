@@ -148,6 +148,7 @@ import (
 	v20_3 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v20_3"
 	v20_4 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v20_4"
 	v20_5 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v20_5"
+	v21_2 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v21_2"
 	srvflags "github.com/atoshi-chain/atoshi/v20/server/flags"
 	"github.com/atoshi-chain/atoshi/v20/x/erc20"
 	erc20keeper "github.com/atoshi-chain/atoshi/v20/x/erc20/keeper"
@@ -235,6 +236,9 @@ var (
 		tokenomicstypes.MinerPoolName:     {authtypes.Minter},
 		tokenomicstypes.ProjectPoolName:   {authtypes.Minter},
 		tokenomicstypes.MigrationPoolName: {authtypes.Minter},
+		// No permissions on purpose: slash_pool only holds confiscated
+		// validator self-stake and releases it via governance MsgSpendSlashPool.
+		tokenomicstypes.SlashPoolName: nil,
 		// Minter to emit ATOX as block rewards; Burner because the ATOX transfer
 		// fee is burned, which is what recycles it back into the mining pool.
 		atoxtypes.ModuleName:       {authtypes.Minter, authtypes.Burner},
@@ -615,6 +619,7 @@ func NewAtoshi(
 		app.OracleKeeper,
 		app.AtoxKeeper,
 	)
+	app.TokenomicsKeeper.SetSlashingKeeper(app.SlashingKeeper)
 
 	// The validator self-stake floor lives in x/tokenomics params; the staking
 	// msg server enforces it so the EVM staking precompile cannot skip it.
@@ -1696,6 +1701,24 @@ func (app *Atoshi) setupUpgradeHandlers() {
 		),
 	)
 
+	// v21.2: V2 10T token relaunch & security hardening (cleanly based on v20.5.0).
+	// Adds Hyperlane x/warp store, enables native ATOS contract guard, enables
+	// self-bond consensus power (max 27 validators) & 1% self-bond double-sign
+	// slashing into slash_pool, switches bridgeadapter to 1:1 peg + bridgeOutQuota,
+	// and updates tokenomics price_base to $0.0003.
+	app.UpgradeKeeper.SetUpgradeHandler(
+		v21_2.UpgradeName,
+		v21_2.CreateUpgradeHandler(
+			app.mm, app.configurator,
+			app.AccountKeeper,
+			app.EvmKeeper,
+			app.StakingKeeper,
+			app.SlashingKeeper,
+			app.BridgeAdapterKeeper,
+			app.TokenomicsKeeper,
+		),
+	)
+
 	// When a planned update height is reached, the old binary will panic
 	// writing on disk the height and name of the update that triggered it
 	// This will read that value, and execute the preparations for the upgrade.
@@ -1708,21 +1731,21 @@ func (app *Atoshi) setupUpgradeHandlers() {
 		return
 	}
 
-	// var storeUpgrades *storetypes.StoreUpgrades
+	var storeUpgrades *storetypes.StoreUpgrades
 
-	// switch upgradeInfo.Name {
-	// case v191.UpgradeName:
-	// 	storeUpgrades = &storetypes.StoreUpgrades{
-	// 		Added: []string{ratelimittypes.ModuleName},
-	// 	}
-	// default:
-	// // no-op
-	// }
+	switch upgradeInfo.Name {
+	case v21_2.UpgradeName:
+		storeUpgrades = &storetypes.StoreUpgrades{
+			Added: []string{hlwarptypes.ModuleName},
+		}
+	default:
+		// no-op
+	}
 
-	// if storeUpgrades != nil {
-	// 	// configure store loader that checks if version == upgradeHeight and applies store upgrades
-	// 	app.SetStoreLoader(upgradetypes.UpgradeStoreLoader(upgradeInfo.Height, storeUpgrades))
-	// }
+	if storeUpgrades != nil {
+		// configure store loader that checks if version == upgradeHeight and applies store upgrades
+		app.SetStoreLoader(upgradetypes.UpgradeStoreLoader(upgradeInfo.Height, storeUpgrades))
+	}
 }
 
 // feemarketKeeperShim adapts the concrete x/feemarket keeper into the

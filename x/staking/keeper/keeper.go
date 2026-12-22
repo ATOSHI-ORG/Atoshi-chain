@@ -16,8 +16,10 @@ import (
 // Keeper is a wrapper around the Cosmos SDK staking keeper.
 type Keeper struct {
 	*stakingkeeper.Keeper
-	ak types.AccountKeeper
-	bk types.BankKeeper
+	cdc          codec.BinaryCodec
+	storeService storetypes.KVStoreService
+	ak           types.AccountKeeper
+	bk           types.BankKeeper
 
 	// minSelfDelegation is shared by pointer so that every copy of the keeper
 	// (precompiles hold one by value) sees the source set after construction.
@@ -55,9 +57,11 @@ func NewKeeper(
 	consensusAddressCodec addresscodec.Codec,
 ) *Keeper {
 	return &Keeper{
-		stakingkeeper.NewKeeper(cdc, storeService, ak, bk, authority, validatorAddressCodec, consensusAddressCodec),
-		ak,
-		bk,
-		&minSelfDelegationSource{},
+		Keeper:            stakingkeeper.NewKeeper(cdc, storeService, ak, bk, authority, validatorAddressCodec, consensusAddressCodec),
+		cdc:               cdc,
+		storeService:      storeService,
+		ak:                ak,
+		bk:                bk,
+		minSelfDelegation: &minSelfDelegationSource{},
 	}
 }

@@ -8,6 +8,10 @@ const (
 	MinerPoolName     = "miner_pool"
 	ProjectPoolName   = "project_pool"
 	MigrationPoolName = "migration_pool"
+	// SlashPoolName holds self-stake confiscated from slashed validators so
+	// supply stays intact and governance decides its disposition via
+	// MsgSpendSlashPool.
+	SlashPoolName = "slash_pool"
 )
 
 const (

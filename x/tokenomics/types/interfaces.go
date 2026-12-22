@@ -2,9 +2,11 @@ package types
 
 import (
 	"context"
+	"time"
 
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	"github.com/bcp-innovations/hyperlane-cosmos/util"
@@ -36,6 +38,17 @@ type StakingKeeper interface {
 	IterateBondedValidatorsByPower(ctx context.Context, fn func(index int64, validator stakingtypes.ValidatorI) bool) error
 	GetValidator(ctx context.Context, addr sdk.ValAddress) (stakingtypes.Validator, error)
 	Validator(ctx context.Context, addr sdk.ValAddress) (stakingtypes.ValidatorI, error)
+	Jail(ctx context.Context, consAddr sdk.ConsAddress) error
+}
+
+// SlashingKeeper is the minimal slice of x/slashing needed by MsgForceJail so
+// governance can set JailUntil or permanently Tombstone a validator.
+type SlashingKeeper interface {
+	GetValidatorSigningInfo(ctx context.Context, address sdk.ConsAddress) (slashingtypes.ValidatorSigningInfo, error)
+	SetValidatorSigningInfo(ctx context.Context, address sdk.ConsAddress, info slashingtypes.ValidatorSigningInfo) error
+	JailUntil(ctx context.Context, consAddr sdk.ConsAddress, jailTime time.Time) error
+	Tombstone(ctx context.Context, consAddr sdk.ConsAddress) error
+	IsTombstoned(ctx context.Context, consAddr sdk.ConsAddress) bool
 }
 
 // DistrKeeper defines the expected distribution keeper interface.

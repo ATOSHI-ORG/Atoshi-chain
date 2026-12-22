@@ -7,6 +7,13 @@ const (
 	EventTypeClaimProjectReward    = "claim_project_reward"
 	EventTypeClaimMigration        = "claim_migration"
 	EventTypeUpdateParams          = "update_tokenomics_params"
+	EventTypeSpendSlashPool        = "spend_slash_pool"
+	EventTypeForceJail             = "force_jail"
+
+	AttributeKeyJailUntil = "jail_until"
+	AttributeKeyTombstone = "tombstone"
+	AttributeKeyReason    = "reason"
+	AttributeKeyConsAddr  = "cons_addr"
 
 	// Daily sampling. One DailySample per reading consumed, one DailyCheck per
 	// UTC day when the day settles. Both are emitted because the two questions

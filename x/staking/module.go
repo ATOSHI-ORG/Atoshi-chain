@@ -4,8 +4,10 @@
 package staking
 
 import (
+	"context"
 	"fmt"
 
+	abci "github.com/cometbft/cometbft/abci/types"
 	"cosmossdk.io/core/appmodule"
 
 	"github.com/cosmos/cosmos-sdk/codec"
@@ -82,4 +84,10 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	if err := cfg.RegisterMigration(types.ModuleName, 4, m.Migrate4to5); err != nil {
 		panic(fmt.Sprintf("failed to migrate x/%s from version 4 to 5: %v", types.ModuleName, err))
 	}
+}
+
+// EndBlock delegates to the wrapped Atoshi staking keeper so self-bond-only
+// consensus power ranking and validator-set updates run on every block.
+func (am AppModule) EndBlock(ctx context.Context) ([]abci.ValidatorUpdate, error) {
+	return am.keeper.EndBlocker(ctx)
 }

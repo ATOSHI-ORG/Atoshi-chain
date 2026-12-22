@@ -125,6 +125,10 @@ func (sk testStakingKeeper) Validator(ctx context.Context, addr sdk.ValAddress) 
 	return nil, nil
 }
 
+func (sk testStakingKeeper) Jail(_ context.Context, _ sdk.ConsAddress) error {
+	return nil
+}
+
 type testDistrKeeper struct{}
 
 func (testDistrKeeper) FundCommunityPool(ctx context.Context, amount sdk.Coins, sender sdk.AccAddress) error {

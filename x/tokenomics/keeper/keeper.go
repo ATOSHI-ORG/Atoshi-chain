@@ -33,12 +33,19 @@ type Keeper struct {
 	// so taking it as a constructor argument would be an import cycle. Optional:
 	// nil means the round trip is not wired, which is what unit tests want.
 	tierDispatcher tokenomicstypes.TierDispatcher
+	// slashingKeeper lets governance MsgForceJail set JailUntil / Tombstone.
+	slashingKeeper tokenomicstypes.SlashingKeeper
 }
 
 // SetTierDispatcher wires the Ethereum-facing dispatcher. Called once from
 // app.go after both keepers exist.
 func (k *Keeper) SetTierDispatcher(d tokenomicstypes.TierDispatcher) {
 	k.tierDispatcher = d
+}
+
+// SetSlashingKeeper wires x/slashing into x/tokenomics for governance MsgForceJail.
+func (k *Keeper) SetSlashingKeeper(sk tokenomicstypes.SlashingKeeper) {
+	k.slashingKeeper = sk
 }
 
 func NewKeeper(
