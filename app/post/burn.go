@@ -12,6 +12,7 @@ import (
 	errortypes "github.com/cosmos/cosmos-sdk/types/errors"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	bankkeeper "github.com/cosmos/cosmos-sdk/x/bank/keeper"
+	energyante "github.com/atoshi-chain/atoshi/v20/x/energy/ante"
 	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
 	"github.com/hashicorp/go-metrics"
 )
@@ -47,7 +48,19 @@ func (bd BurnDecorator) PostHandle(ctx sdk.Context, tx sdk.Tx, simulate, success
 		}
 	}
 
-	fees := feeTx.GetFee()
+	// Burn only the coins actually transferred to fee_collector during AnteHandle.
+	// EnergyDeductDecorator records CtxKeyActualFeePaid on every path (including
+	// empty Coins when a tx was subsidized or fully covered by energy). Falling
+	// back to feeTx.GetFee() only happens when the stock SDK DeductFeeDecorator
+	// ran (which collects feeTx.GetFee() verbatim) or in standalone unit tests.
+	var fees sdk.Coins
+	if v := ctx.Value(energyante.CtxKeyActualFeePaid); v != nil {
+		if actualPaid, ok := v.(sdk.Coins); ok {
+			fees = actualPaid
+		}
+	} else {
+		fees = feeTx.GetFee()
+	}
 
 	// safety check: ensure the fees are not empty and with positive amounts
 	// before burning

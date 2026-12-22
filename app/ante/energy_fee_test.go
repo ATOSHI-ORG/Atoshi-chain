@@ -420,3 +420,68 @@ func TestEnergyFee_SuccessfulTxIsRefundedItsUnusedEnergy(t *testing.T) {
 	require.Less(t, left, uint64(300_000), "the gas actually used is paid in energy")
 	require.GreaterOrEqual(t, left, 300_000-out.gasUsed, "the unused part of the reservation is refunded")
 }
+
+// Regression: BurnDecorator must burn only the actual coins deducted into
+// fee_collector by EnergyDeductDecorator, never the tx's declared fee.
+// Previously a tx fully covered by energy (paying 0 ATOS) or partially covered
+// by energy (paying shortfall ATOS) caused BurnDecorator to burn up to the full
+// declared fee from fee_collector — destroying other users' fees/rewards.
+func TestEnergyFee_EnergyCoveredTxDoesNotBurnOthersFeesInFeeCollector(t *testing.T) {
+	s := newEnergyFeeSuite(t, 2)
+	ctx, app := s.nw.GetContext(), s.nw.App
+	sender := s.keyring.GetKey(0)
+	denom := s.nw.GetBaseDenom()
+
+	// Seed fee_collector with pre-existing funds belonging to other txs / rewards.
+	preExisting := math.NewIntWithDecimal(500, 18)
+	s.fundModule(t, authtypes.FeeCollectorName, preExisting)
+	feeCollectorAddr := authtypes.NewModuleAddress(authtypes.FeeCollectorName)
+	before := app.BankKeeper.GetBalance(ctx, feeCollectorAddr, denom).Amount
+	require.Equal(t, preExisting, before)
+
+	// Give sender enough energy to cover the entire gas limit (0 ATOS paid),
+	// while deliver() attaches a non-zero declared fee (gas * 1e9).
+	const gas = 200_000
+	s.setEnergy(t, sender.AccAddr, gas)
+
+	out := s.deliver(t, sender.Priv, gas, nil, &banktypes.MsgSend{
+		FromAddress: sender.AccAddr.String(),
+		ToAddress:   s.keyring.GetAccAddr(1).String(),
+		Amount:      sdk.NewCoins(sdk.NewCoin(denom, math.OneInt())),
+	})
+	require.NoError(t, out.anteErr)
+	require.NoError(t, out.msgErr)
+
+	after := app.BankKeeper.GetBalance(ctx, feeCollectorAddr, denom).Amount
+	require.Equal(t, before, after, "energy-covered tx must not burn pre-existing coins in fee_collector")
+}
+
+// Companion to the above: when energy covers half the gas and the sender pays
+// only the shortfall in ATOS, BurnDecorator must burn only that shortfall,
+// leaving pre-existing fee_collector funds untouched.
+func TestEnergyFee_PartialShortfallOnlyBurnsActuallyPaidFee(t *testing.T) {
+	s := newEnergyFeeSuite(t, 2)
+	ctx, app := s.nw.GetContext(), s.nw.App
+	sender := s.keyring.GetKey(0)
+	denom := s.nw.GetBaseDenom()
+
+	preExisting := math.NewIntWithDecimal(500, 18)
+	s.fundModule(t, authtypes.FeeCollectorName, preExisting)
+	feeCollectorAddr := authtypes.NewModuleAddress(authtypes.FeeCollectorName)
+	before := app.BankKeeper.GetBalance(ctx, feeCollectorAddr, denom).Amount
+
+	// Cover half the gas with energy; the remaining half is paid in ATOS.
+	const gas = 200_000
+	s.setEnergy(t, sender.AccAddr, gas/2)
+
+	out := s.deliver(t, sender.Priv, gas, nil, &banktypes.MsgSend{
+		FromAddress: sender.AccAddr.String(),
+		ToAddress:   s.keyring.GetAccAddr(1).String(),
+		Amount:      sdk.NewCoins(sdk.NewCoin(denom, math.OneInt())),
+	})
+	require.NoError(t, out.anteErr)
+	require.NoError(t, out.msgErr)
+
+	after := app.BankKeeper.GetBalance(ctx, feeCollectorAddr, denom).Amount
+	require.Equal(t, before, after, "partial-shortfall tx must burn only what it paid, preserving pre-existing fee_collector balance")
+}

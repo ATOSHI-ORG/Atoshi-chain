@@ -35,6 +35,42 @@ func (k Keeper) RegisterERC20Extension(ctx sdk.Context, denom string) (*types.To
 	return &pair, err
 }
 
+// WarpDenomAddress derives the deterministic 20-byte EVM ERC-20 precompile
+// address for a Hyperlane Warp synthetic denom (e.g. "hyperlane/0x...").
+func WarpDenomAddress(denom string) common.Address {
+	return common.BytesToAddress(crypto.Keccak256([]byte(denom))[12:])
+}
+
+// RegisterWarpERC20Extension registers a Hyperlane Warp synthetic denom as an
+// active dynamic ERC-20 precompile in x/erc20 so EVM wallets and DEXes can
+// interact with it natively (balanceOf/transfer/approve/transferFrom) against
+// the exact same x/bank balance.
+//
+// Idempotent: if the denom is already registered, returns the existing pair.
+func (k Keeper) RegisterWarpERC20Extension(ctx sdk.Context, denom string) (*types.TokenPair, error) {
+	if existingID := k.GetDenomMap(ctx, denom); len(existingID) > 0 {
+		if pair, found := k.GetTokenPair(ctx, existingID); found {
+			return &pair, nil
+		}
+	}
+
+	addr := WarpDenomAddress(denom)
+	if k.IsERC20Registered(ctx, addr) {
+		return nil, fmt.Errorf("derived ERC-20 address %s already registered", addr.Hex())
+	}
+
+	pair := types.NewTokenPair(addr, denom, types.OWNER_MODULE)
+	if err := pair.Validate(); err != nil {
+		return nil, err
+	}
+	k.SetToken(ctx, pair)
+
+	if err := k.EnableDynamicPrecompiles(ctx, addr); err != nil {
+		return nil, err
+	}
+	return &pair, nil
+}
+
 // RegisterERC20CodeHash sets the codehash for the erc20 precompile account
 // if the bytecode for the erc20 codehash does not exists, it stores it.
 func (k Keeper) RegisterERC20CodeHash(ctx sdk.Context, erc20Addr common.Address) error {

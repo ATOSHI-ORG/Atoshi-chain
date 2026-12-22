@@ -29,6 +29,8 @@ const (
 	prefixStorage
 	prefixParams
 	prefixCodeHash
+	prefixNativeContractGuardEnabled
+	prefixNativeContractWhitelist
 )
 
 // prefix bytes for the EVM transient store
@@ -41,10 +43,12 @@ const (
 
 // KVStore key prefixes
 var (
-	KeyPrefixCode     = []byte{prefixCode}
-	KeyPrefixStorage  = []byte{prefixStorage}
-	KeyPrefixParams   = []byte{prefixParams}
-	KeyPrefixCodeHash = []byte{prefixCodeHash}
+	KeyPrefixCode                        = []byte{prefixCode}
+	KeyPrefixStorage                     = []byte{prefixStorage}
+	KeyPrefixParams                      = []byte{prefixParams}
+	KeyPrefixCodeHash                    = []byte{prefixCodeHash}
+	KeyPrefixNativeContractGuardEnabled  = []byte{prefixNativeContractGuardEnabled}
+	KeyPrefixNativeContractWhitelist     = []byte{prefixNativeContractWhitelist}
 )
 
 // Transient Store key prefixes

@@ -54,6 +54,14 @@ const (
 	// CtxKeyEnergySigner stores the address whose energy was charged so
 	// the PostHandler does not need to re-derive it.
 	CtxKeyEnergySigner ContextKey = "energy.signer"
+
+	// CtxKeyActualFeePaid stores the exact coins transferred to fee_collector
+	// by EnergyDeductDecorator during AnteHandle (empty Coins when gas was
+	// fully subsidized or fully covered by energy). BurnDecorator reads this
+	// key so a tx declaring a huge nominal fee while paying 0 (or partial)
+	// ATOS cannot burn other users' fees or block rewards sitting in
+	// fee_collector.
+	CtxKeyActualFeePaid ContextKey = "energy.actual_fee_paid"
 )
 
 // EnergyDeductDecorator is a drop-in replacement for the SDK's
@@ -193,6 +201,7 @@ func (d EnergyDeductDecorator) AnteHandle(
 	// single whitelisted msg under types.MaxSubsidizedTxGas; anything else
 	// was charged above like a normal tx.
 	if consumed.Free {
+		ctx = ctx.WithValue(CtxKeyActualFeePaid, sdk.NewCoins())
 		return next(ctx, tx, simulate)
 	}
 
@@ -215,6 +224,7 @@ func (d EnergyDeductDecorator) AnteHandle(
 				return ctx, err
 			}
 		}
+		ctx = ctx.WithValue(CtxKeyActualFeePaid, sdk.NewCoins())
 		return next(ctx, tx, simulate)
 	}
 
@@ -243,6 +253,7 @@ func (d EnergyDeductDecorator) AnteHandle(
 	// Partial / full ATOS payment: derive the actual amount to charge.
 	chargeAtos := computeShortfallFee(d.energyKeeper, ctx, consumed.ShortfallGas, stdFee, gasLimit)
 	if chargeAtos.IsZero() {
+		ctx = ctx.WithValue(CtxKeyActualFeePaid, sdk.NewCoins())
 		return next(ctx, tx, simulate)
 	}
 
@@ -265,6 +276,7 @@ func (d EnergyDeductDecorator) AnteHandle(
 	); err != nil {
 		return ctx, sdkerrors.ErrInsufficientFee.Wrapf("shortfall fee transfer: %v", err)
 	}
+	ctx = ctx.WithValue(CtxKeyActualFeePaid, chargeAtos)
 
 	// Audit Question 1 (round2): priority is computed from chargeAtos
 	// (the ATOS actually paid for shortfall gas), NOT from stdFee (the

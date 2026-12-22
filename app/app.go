@@ -163,6 +163,9 @@ import (
 	hlcore "github.com/bcp-innovations/hyperlane-cosmos/x/core"
 	hlcorekeeper "github.com/bcp-innovations/hyperlane-cosmos/x/core/keeper"
 	hlcoretypes "github.com/bcp-innovations/hyperlane-cosmos/x/core/types"
+	hlwarpkeeper "github.com/bcp-innovations/hyperlane-cosmos/x/warp/keeper"
+	hlwarptypes "github.com/bcp-innovations/hyperlane-cosmos/x/warp/types"
+	"github.com/atoshi-chain/atoshi/v20/x/warpguard"
 
 	atox "github.com/atoshi-chain/atoshi/v20/x/atox"
 	atoxkeeper "github.com/atoshi-chain/atoshi/v20/x/atox/keeper"
@@ -240,7 +243,12 @@ var (
 		// only holds interchain gas-paymaster fees that relayers pay in and the
 		// IGP owner claims out. Granting Minter to a bridge module would let a
 		// compromised mailbox print the gas token.
-		hlcoretypes.ModuleName:           nil,
+		hlcoretypes.ModuleName: nil,
+		// x/warp needs Minter+Burner for Synthetic tokens ("hyperlane/<id>",
+		// such as the 100B legacy Meme token). Native ATOS (liao) and ATOX
+		// (aatox) are strictly hard-banned in x/warpguard and cannot be
+		// registered or transferred through x/warp.
+		hlwarptypes.ModuleName:           {authtypes.Minter, authtypes.Burner},
 		energytypes.ModuleName:           nil,
 		energytypes.LockedEnergyPoolName: nil,
 		ratelimittypes.ModuleName:        nil,
@@ -308,6 +316,7 @@ type Atoshi struct {
 	TokenomicsKeeper    tokenomicskeeper.Keeper
 	AtoxKeeper          atoxkeeper.Keeper
 	HyperlaneKeeper     *hlcorekeeper.Keeper
+	WarpKeeper          hlwarpkeeper.Keeper
 	BridgeAdapterKeeper bakeeper.Keeper
 	EnergyKeeper        energykeeper.Keeper
 
@@ -562,6 +571,23 @@ func NewAtoshi(
 	)
 	app.HyperlaneKeeper = &hyperlaneKeeper
 
+	// Register Hyperlane x/warp (claims AppRouter IDs 1=collateral and
+	// 2=synthetic; bridgeadapter uses ID 10). All MsgServer mutations are
+	// gated by x/warpguard so only governance can register routes and native
+	// ATOS/ATOX are unconditionally forbidden.
+	app.WarpKeeper = hlwarpkeeper.NewKeeper(
+		appCodec,
+		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32AccountAddrPrefix()),
+		runtime.NewKVStoreService(keys[hlwarptypes.ModuleName]),
+		authAddr,
+		app.BankKeeper,
+		app.HyperlaneKeeper,
+		[]int32{
+			int32(hlwarptypes.HYP_TOKEN_TYPE_COLLATERAL),
+			int32(hlwarptypes.HYP_TOKEN_TYPE_SYNTHETIC),
+		},
+	)
+
 	// Constructed before tokenomics: block rewards are ATOX and tier releases
 	// fund the ATOX conversion pool, so the tokenomics keeper needs this one.
 	app.AtoxKeeper = atoxkeeper.NewKeeper(
@@ -667,6 +693,13 @@ func NewAtoshi(
 	// and the ERC20 precompile that EVM wallets use all funnel through
 	// bank.SendCoins, so none of them can route around the index or the fee.
 	app.BankKeeper.AppendSendRestriction(app.AtoxKeeper.SendRestriction)
+
+	// Protocol-level native ATOS contract guard: when enabled (e.g. post-V2
+	// upgrade), blocks native ATOS from entering any non-whitelisted EVM smart
+	// contract via MsgSend or the native WEVMOS/WATOS ERC-20 precompile, while
+	// leaving EOA transfers, staking/module pools, and all Meme/ERC-20 tokens
+	// (including x/warp hyperlane/* tokens) completely unrestricted.
+	app.BankKeeper.AppendSendRestriction(app.EvmKeeper.NativeContractSendRestriction)
 
 	// register the staking hooks
 	// NOTE: stakingKeeper above is passed by reference, so that it will contain these hooks
@@ -880,6 +913,15 @@ func NewAtoshi(
 		tokenomics.NewAppModule(app.TokenomicsKeeper),
 		atox.NewAppModule(app.AtoxKeeper),
 		hlcore.NewAppModule(appCodec, app.HyperlaneKeeper),
+		warpguard.NewAppModule(
+			appCodec,
+			app.WarpKeeper,
+			app.HyperlaneKeeper,
+			&app.Erc20Keeper,
+			authAddr,
+			atoshitypes.BaseDenom,
+			atoshitypes.AtoxBaseDenom,
+		),
 		bridgeadapter.NewAppModule(app.BridgeAdapterKeeper),
 		energy.NewAppModule(app.EnergyKeeper),
 	)
@@ -984,6 +1026,7 @@ func NewAtoshi(
 		atoxtypes.ModuleName,
 		energytypes.ModuleName,
 		hlcoretypes.ModuleName,
+		hlwarptypes.ModuleName,
 		// After hyperlane: genesis draws this app's recipient address from the
 		// core app router's sequence.
 		batypes.ModuleName,

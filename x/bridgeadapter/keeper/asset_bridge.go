@@ -163,6 +163,13 @@ func (k Keeper) ExecuteBridgeOut(
 		return util.HexAddress{}, math.ZeroInt(), err
 	}
 
+	// V2 per-address bridge-out quota check (anti-Sybil snapshot whitelist +
+	// free in/out for newly bridged-in new ATOS). Checked before touching bank
+	// or dispatching so a rejected transfer leaves no partial state.
+	if err := k.checkBridgeOutQuota(ctx, sender.String(), amount); err != nil {
+		return util.HexAddress{}, math.ZeroInt(), err
+	}
+
 	// Lock the ATOS first. If the dispatch below fails the whole message reverts,
 	// so there is no window where the coins are gone without a message — but doing
 	// it in this order also means a dispatch failure cannot leave Ethereum owing
@@ -213,6 +220,9 @@ func (k Keeper) ExecuteBridgeOut(
 		return util.HexAddress{}, math.ZeroInt(), err
 	}
 	if err := k.setAddressUsage(ctx, sender.String(), addrUsed.Add(amount)); err != nil {
+		return util.HexAddress{}, math.ZeroInt(), err
+	}
+	if err := k.consumeBridgeOutQuota(ctx, sender.String(), amount); err != nil {
 		return util.HexAddress{}, math.ZeroInt(), err
 	}
 
@@ -316,6 +326,14 @@ func (k Keeper) handleAssetTransfer(ctx sdk.Context, message util.HyperlaneMessa
 		ctx, k.tokenomicsKeeper.MigrationPoolName(), recipient, coins,
 	); err != nil {
 		return err
+	}
+
+	// Credit 1:1 FreeQuota when V2 quota enforcement is active so newly
+	// bridged-in V2 ATOS is always 100% freely exitable.
+	if k.IsBridgeOutQuotaEnabled(ctx) {
+		if err := k.CreditFreeQuota(ctx, recipient.String(), atosAmount); err != nil {
+			return err
+		}
 	}
 
 	state := k.GetReceiptState(ctx)

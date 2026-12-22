@@ -7,6 +7,7 @@ import (
 	sdkmath "cosmossdk.io/math"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/atoshi-chain/atoshi/v20/app/post"
+	energyante "github.com/atoshi-chain/atoshi/v20/x/energy/ante"
 
 	// "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/factory"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -185,4 +186,42 @@ func (s *PostTestSuite) TestPostHandle() {
 			tc.postChecks()
 		})
 	}
+}
+
+func (s *PostTestSuite) TestPostHandleRespectsActualFeePaidCtx() {
+	s.SetupTest()
+	s.Require().NoError(s.unitNetwork.NextBlock())
+
+	// Pre-populate fee_collector with 100 evmos belonging to other txs.
+	initial := sdk.NewCoins(sdk.NewCoin("evmos", sdkmath.NewInt(100)))
+	s.MintCoinsForFeeCollector(initial)
+
+	// Tx declares a huge fee of 80 evmos, but AnteHandle recorded 0 actual fee paid
+	// (e.g., subsidized or energy-covered tx).
+	declaredFee := sdk.NewCoins(sdk.NewCoin("evmos", sdkmath.NewInt(80)))
+	tx := s.BuildCosmosTxWithNSendMsg(1, declaredFee)
+
+	burnDecorator := post.NewBurnDecorator(
+		authtypes.FeeCollectorName,
+		s.unitNetwork.App.BankKeeper,
+	)
+	terminator := sdk.ChainPostDecorators(sdk.Terminator{}) //nolint:staticcheck
+
+	ctx := s.unitNetwork.GetContext().WithValue(energyante.CtxKeyActualFeePaid, sdk.NewCoins())
+	_, err := burnDecorator.PostHandle(ctx, tx, false, true, terminator)
+	s.Require().NoError(err)
+	s.Require().Equal(initial, s.GetFeeCollectorBalance(), "0 actual fee paid must burn 0 coins")
+
+	// Now AnteHandle recorded 15 evmos actually paid (partial shortfall).
+	ctxPartial := s.unitNetwork.GetContext().WithValue(
+		energyante.CtxKeyActualFeePaid,
+		sdk.NewCoins(sdk.NewCoin("evmos", sdkmath.NewInt(15))),
+	)
+	_, err = burnDecorator.PostHandle(ctxPartial, tx, false, true, terminator)
+	s.Require().NoError(err)
+	s.Require().Equal(
+		sdk.NewCoins(sdk.NewCoin("evmos", sdkmath.NewInt(85))),
+		s.GetFeeCollectorBalance(),
+		"partial actual fee paid must burn only the actual amount, not the declared 80",
+	)
 }

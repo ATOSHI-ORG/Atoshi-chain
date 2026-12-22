@@ -47,4 +47,8 @@ var (
 	// ErrNotGuardian rejects MsgEmergencyHalt from an address that is not in
 	// params.guardians.
 	ErrNotGuardian = errorsmod.Register(ModuleName, 25, "signer is not a configured guardian")
+
+	// ErrBridgeOutQuotaExceeded rejects a bridge-out whose amount exceeds the
+	// sender's available quota (FreeQuota + unlocked legacy allowance).
+	ErrBridgeOutQuotaExceeded = errorsmod.Register(ModuleName, 26, "bridge-out amount exceeds available address quota")
 )

@@ -44,6 +44,9 @@ const (
 	prefixRateLimit
 	prefixAddressUsage
 	prefixInboundAddressUsage
+	prefixQuotaEnabled
+	prefixGlobalLegacyReleaseCap
+	prefixAddressQuota
 )
 
 var (
@@ -56,7 +59,17 @@ var (
 	// purpose. The two directions have independent budgets, so sharing a
 	// counter would let a bridge-out eat into a bridge-in allowance.
 	KeyPrefixInboundAddressUsage = []byte{prefixInboundAddressUsage}
+
+	// V2 bridge-out quota state (anti-Sybil snapshot whitelist + free new money).
+	KeyQuotaEnabled           = []byte{prefixQuotaEnabled}
+	KeyGlobalLegacyReleaseCap = []byte{prefixGlobalLegacyReleaseCap}
+	KeyPrefixAddressQuota     = []byte{prefixAddressQuota}
 )
+
+// AddressQuotaKey indexes one address's V2 bridge-out quota record.
+func AddressQuotaKey(addr string) []byte {
+	return usageKey(KeyPrefixAddressQuota, addr)
+}
 
 // AddressUsageKey indexes one address's daily outbound usage.
 func AddressUsageKey(addr string) []byte {

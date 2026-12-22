@@ -28,6 +28,7 @@ import (
 	feemarkettypes "github.com/atoshi-chain/atoshi/v20/x/feemarket/types"
 	inflationtypes "github.com/atoshi-chain/atoshi/v20/x/inflation/v1/types"
 	hlcoretypes "github.com/bcp-innovations/hyperlane-cosmos/x/core/types"
+	hlwarptypes "github.com/bcp-innovations/hyperlane-cosmos/x/warp/types"
 
 	atoxtypes "github.com/atoshi-chain/atoshi/v20/x/atox/types"
 	batypes "github.com/atoshi-chain/atoshi/v20/x/bridgeadapter/types"
@@ -66,8 +67,10 @@ func StoreKeys() (
 		oracletypes.StoreKey, tokenomicstypes.StoreKey, energytypes.StoreKey,
 		atoxtypes.StoreKey,
 		// hyperlane: x/core owns this store; its ISM and post-dispatch
-		// sub-keepers share the same KVStoreService.
+		// sub-keepers share the same KVStoreService. x/warp holds collateral
+		// and synthetic token definitions plus enrolled remote routers.
 		hlcoretypes.ModuleName,
+		hlwarptypes.ModuleName,
 		batypes.StoreKey,
 	}
 

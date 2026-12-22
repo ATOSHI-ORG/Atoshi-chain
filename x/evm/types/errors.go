@@ -33,6 +33,7 @@ const (
 	codeErrABIPack
 	codeErrABIUnpack
 	codeErrSupplyInflation
+	codeErrNativeContractTransferForbidden
 )
 
 var (
@@ -93,6 +94,11 @@ var (
 	// ErrSupplyInflation returns an error if executing a message raised the
 	// native coin supply, which no legitimate EVM path does.
 	ErrSupplyInflation = errorsmod.Register(ModuleName, codeErrSupplyInflation, "evm execution raised the native supply")
+
+	// ErrNativeContractTransferForbidden returns an error when native ATOS
+	// transfer restriction is active and a tx attempts to send native ATOS into
+	// (or deploy a contract with native ATOS at) a non-whitelisted smart contract.
+	ErrNativeContractTransferForbidden = errorsmod.Register(ModuleName, codeErrNativeContractTransferForbidden, "native ATOS cannot enter non-whitelisted smart contracts")
 )
 
 // NewExecErrorWithReason unpacks the revert return bytes and returns a wrapped error

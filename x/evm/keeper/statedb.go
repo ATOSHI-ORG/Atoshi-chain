@@ -154,6 +154,10 @@ func (k *Keeper) SetBalance(ctx sdk.Context, addr common.Address, amount *big.In
 
 // SetAccount updates nonce/balance/codeHash together.
 func (k *Keeper) SetAccount(ctx sdk.Context, addr common.Address, account statedb.Account) error {
+	if err := k.ValidateNativeContractAccountUpdate(ctx, addr, account.CodeHash, account.Balance); err != nil {
+		return err
+	}
+
 	// update account
 	acct := k.accountKeeper.GetAccount(ctx, addr.Bytes())
 	if acct == nil {
