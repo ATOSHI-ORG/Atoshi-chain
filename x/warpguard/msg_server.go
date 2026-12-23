@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	errorsmod "cosmossdk.io/errors"
+	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 
@@ -182,25 +183,18 @@ func (s GuardedMsgServer) EnrollRemoteRouter(
 		)
 	}
 
-	// Verify the token has an active ISM (either explicit token.IsmId or a
-	// non-zero mailbox DefaultIsm) before opening any cross-chain route.
+	// Require an explicit per-token ISM before opening any cross-chain route.
+	// The mailbox default ISM is NOT accepted as a fallback: mailbox creation is
+	// permissionless (mainnet already carries five mailboxes created by the
+	// 2026 attacker address), and a mailbox owner can repoint its default ISM
+	// at any time. A warp route must name the 3-of-5 multisig ISM itself.
 	token, err := s.warpKeeper.HypTokens.Get(ctx, msg.TokenId.GetInternalId())
 	if err != nil {
 		return nil, errorsmod.Wrapf(sdkerrors.ErrNotFound, "token %s not found", msg.TokenId.String())
 	}
-	if token.IsmId == nil {
-		if s.coreKeeper == nil {
-			return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "token ism_id must be explicitly set")
-		}
-		mb, err := s.coreKeeper.GetMailbox(ctx, token.OriginMailbox)
-		if err != nil {
-			return nil, err
-		}
-		if mb.DefaultIsm.IsZeroAddress() {
-			return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "cannot enroll router: neither token ism_id nor mailbox default_ism is set")
-		}
-	} else if token.IsmId.IsZeroAddress() {
-		return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "cannot enroll router with zero ism_id")
+	if token.IsmId == nil || token.IsmId.IsZeroAddress() {
+		return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest,
+			"cannot enroll router: set an explicit token ism_id (MsgSetToken) first; the mailbox default ISM is not trusted")
 	}
 
 	return s.inner.EnrollRemoteRouter(ctx, msg)
@@ -226,6 +220,35 @@ func (s GuardedMsgServer) RemoteTransfer(
 	if msg.Recipient.IsZeroAddress() {
 		return nil, errorsmod.Wrap(sdkerrors.ErrInvalidAddress, "remote transfer recipient cannot be zero address")
 	}
+	// A caller-chosen post-dispatch hook replaces the mailbox default hook.
+	// With the IGP as required hook and the merkle tree hook as default, a
+	// custom hook would drop the message from the merkle tree: validators never
+	// sign it, it is never delivered, and the synthetic tokens are already
+	// burned. Always use the mailbox defaults.
+	if msg.CustomHookId != nil {
+		return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest,
+			"custom_hook_id is not allowed; warp transfers always use the mailbox hooks")
+	}
+	if msg.CustomHookMetadata != "" {
+		return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "custom_hook_metadata is not allowed")
+	}
+
+	// Upstream calls gasLimit.IsZero() and sdk.NewCoins(maxFee) directly; both
+	// panic on an unset math.Int (nil big.Int). A wallet that omits gas_limit
+	// or max_fee would hit a panic instead of a clean error. Normalize on a
+	// copy: zero gas_limit means "use the enrolled router gas", and a zero
+	// max_fee yields the IGP's explicit "maxFee is required" once fees are on.
+	normalized := *msg
+	if normalized.GasLimit.IsNil() {
+		normalized.GasLimit = math.ZeroInt()
+	}
+	if normalized.MaxFee.Amount.IsNil() {
+		normalized.MaxFee = sdk.Coin{Denom: s.baseDenom, Amount: math.ZeroInt()}
+	}
+	if normalized.MaxFee.Denom == "" {
+		normalized.MaxFee.Denom = s.baseDenom
+	}
+	msg = &normalized
 
 	// Defense-in-depth: refuse any transfer whose underlying token denom is
 	// ATOS or ATOX even if somehow present in genesis/state.
