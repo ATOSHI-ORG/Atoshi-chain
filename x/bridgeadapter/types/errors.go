@@ -50,5 +50,5 @@ var (
 
 	// ErrBridgeOutQuotaExceeded rejects a bridge-out whose amount exceeds the
 	// sender's available quota (FreeQuota + unlocked legacy allowance).
-	ErrBridgeOutQuotaExceeded = errorsmod.Register(ModuleName, 26, "bridge-out amount exceeds available address quota")
+	ErrBridgeOutQuotaExceeded = errorsmod.Register(ModuleName, 27, "bridge-out amount exceeds available address quota")
 )
