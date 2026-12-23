@@ -35,6 +35,24 @@ type Keeper struct {
 	tierDispatcher tokenomicstypes.TierDispatcher
 	// slashingKeeper lets governance MsgForceJail set JailUntil / Tombstone.
 	slashingKeeper tokenomicstypes.SlashingKeeper
+
+	// V2 governance controllers (injected after construction; nil in unit
+	// tests that do not exercise them).
+	bridgeQuota    tokenomicstypes.BridgeQuotaController
+	contractGuard  tokenomicstypes.NativeContractGuardController
+	metadataSetter tokenomicstypes.DenomMetadataSetter
+}
+
+// SetV2Controllers wires the V2 governance control surfaces (bridge-out quota,
+// ATOS/ATOX contract guard, warp denom metadata). Called once from app.go.
+func (k *Keeper) SetV2Controllers(
+	bq tokenomicstypes.BridgeQuotaController,
+	cg tokenomicstypes.NativeContractGuardController,
+	ms tokenomicstypes.DenomMetadataSetter,
+) {
+	k.bridgeQuota = bq
+	k.contractGuard = cg
+	k.metadataSetter = ms
 }
 
 // SetTierDispatcher wires the Ethereum-facing dispatcher. Called once from

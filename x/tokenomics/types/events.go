@@ -10,6 +10,18 @@ const (
 	EventTypeSpendSlashPool        = "spend_slash_pool"
 	EventTypeForceJail             = "force_jail"
 
+	EventTypeSetBridgeOutQuota      = "set_bridge_out_quota"
+	EventTypeSeedLegacyDebts        = "seed_legacy_debts"
+	EventTypeSetNativeContractGuard = "set_native_contract_guard"
+	EventTypeSetWarpTokenMetadata   = "set_warp_token_metadata"
+
+	AttributeKeyEnabled = "enabled"
+	AttributeKeyCount   = "count"
+	AttributeKeyAdded   = "added"
+	AttributeKeyRemoved = "removed"
+	AttributeKeyDenom   = "denom"
+	AttributeKeySymbol  = "symbol"
+
 	AttributeKeyJailUntil = "jail_until"
 	AttributeKeyTombstone = "tombstone"
 	AttributeKeyReason    = "reason"

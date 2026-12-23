@@ -6,6 +6,7 @@ import "cosmos/msg/v1/msg.proto";
 import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "cosmos/base/v1beta1/coin.proto";
+import "cosmos/bank/v1beta1/bank.proto";
 import "atoshi/tokenomics/v1/tokenomics.proto";
 
 option go_package = "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types";
@@ -41,6 +42,21 @@ service Msg {
   // ForceJail lets governance forcefully jail (or permanently tombstone) a validator
   // immediately, removing it from the active consensus set at the next EndBlock.
   rpc ForceJail(MsgForceJail) returns (MsgForceJailResponse);
+
+  // SetBridgeOutQuota toggles per-address bridge-out quota enforcement and
+  // sets the global per-address legacy release cap (R0 10,000 -> R1 20,000 ...).
+  rpc SetBridgeOutQuota(MsgSetBridgeOutQuota) returns (MsgSetBridgeOutQuotaResponse);
+
+  // SeedLegacyDebts records snapshot users' historical legacy debt in batches.
+  rpc SeedLegacyDebts(MsgSeedLegacyDebts) returns (MsgSeedLegacyDebtsResponse);
+
+  // SetNativeContractGuard toggles the ATOS/ATOX smart-contract guard and edits
+  // its contract whitelist.
+  rpc SetNativeContractGuard(MsgSetNativeContractGuard) returns (MsgSetNativeContractGuardResponse);
+
+  // SetWarpTokenMetadata sets bank denom metadata (name/symbol/decimals) for a
+  // Hyperlane Warp denom (hyperlane/...), e.g. the legacy Meme token.
+  rpc SetWarpTokenMetadata(MsgSetWarpTokenMetadata) returns (MsgSetWarpTokenMetadataResponse);
 }
 
 message MsgClaimMigrationTokens {
@@ -98,3 +114,57 @@ message MsgForceJail {
   string reason = 5;
 }
 message MsgForceJailResponse {}
+
+message MsgSetBridgeOutQuota {
+  option (amino.name) = "atoshi/x/tokenomics/MsgSetBridgeOutQuota";
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool enabled = 2;
+  // global_legacy_release_cap is the cumulative per-address legacy cap in liao.
+  string global_legacy_release_cap = 3 [
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+message MsgSetBridgeOutQuotaResponse {}
+
+message LegacyDebtEntry {
+  string address = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  string snapshot_debt = 2 [
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+}
+
+message MsgSeedLegacyDebts {
+  option (amino.name) = "atoshi/x/tokenomics/MsgSeedLegacyDebts";
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  repeated LegacyDebtEntry entries = 2 [(gogoproto.nullable) = false, (amino.dont_omitempty) = true];
+}
+message MsgSeedLegacyDebtsResponse {}
+
+message MsgSetNativeContractGuard {
+  option (amino.name) = "atoshi/x/tokenomics/MsgSetNativeContractGuard";
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  bool enabled = 2;
+  // add_whitelist / remove_whitelist are 0x-prefixed EVM contract addresses.
+  repeated string add_whitelist = 3;
+  repeated string remove_whitelist = 4;
+}
+message MsgSetNativeContractGuardResponse {}
+
+message MsgSetWarpTokenMetadata {
+  option (amino.name) = "atoshi/x/tokenomics/MsgSetWarpTokenMetadata";
+  option (cosmos.msg.v1.signer) = "authority";
+
+  string authority = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  cosmos.bank.v1beta1.Metadata metadata = 2 [(gogoproto.nullable) = false, (amino.dont_omitempty) = true];
+}
+message MsgSetWarpTokenMetadataResponse {}

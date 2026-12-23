@@ -474,7 +474,8 @@ func (suite *AnteTestSuite) TestAnteHandler() {
 			}, false, false, !suite.useLegacyEIP712TypedData,
 		},
 		{
-			"success- DeliverTx EIP712 MsgTransfer",
+			// V2: native ATOS may no longer leave over IBC (bridgeOutQuota bypass).
+			"fails - DeliverTx EIP712 MsgTransfer of native ATOS is blocked",
 			func() sdk.Tx {
 				from := suite.GetKeyring().GetAccAddr(0)
 				coinAmount := sdk.NewCoin(baseDenom, sdkmath.NewInt(20))
@@ -483,10 +484,10 @@ func (suite *AnteTestSuite) TestAnteHandler() {
 				txBuilder, err := suite.CreateTestEIP712MsgTransfer(from, privKey, ctx.ChainID(), gas, amount)
 				suite.Require().NoError(err)
 				return txBuilder.GetTx()
-			}, false, false, true,
+			}, false, false, false,
 		},
 		{
-			"success- DeliverTx EIP712 MsgTransfer Without Memo",
+			"fails - DeliverTx EIP712 MsgTransfer Without Memo of native ATOS is blocked",
 			func() sdk.Tx {
 				from := suite.GetKeyring().GetAccAddr(0)
 				coinAmount := sdk.NewCoin(baseDenom, sdkmath.NewInt(20))
@@ -495,7 +496,7 @@ func (suite *AnteTestSuite) TestAnteHandler() {
 				txBuilder, err := suite.CreateTestEIP712MsgTransferWithoutMemo(from, privKey, ctx.ChainID(), gas, amount)
 				suite.Require().NoError(err)
 				return txBuilder.GetTx()
-			}, false, false, true,
+			}, false, false, false,
 		},
 		{
 			"fails - DeliverTx EIP712 Multiple Signers",

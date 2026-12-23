@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/atoshi-chain/atoshi/v20/utils"
@@ -63,12 +64,51 @@ func (k Keeper) RegisterWarpERC20Extension(ctx sdk.Context, denom string) (*type
 	if err := pair.Validate(); err != nil {
 		return nil, err
 	}
+
+	// The ERC-20 precompile answers name()/symbol()/decimals() from bank denom
+	// metadata; without it all three revert and wallets/DEXes cannot list the
+	// token. Write a neutral 18-decimal default unless metadata already exists.
+	// Governance replaces it with the real branding (e.g. the legacy Meme token)
+	// through x/tokenomics MsgSetWarpTokenMetadata.
+	if _, found := k.bankKeeper.GetDenomMetaData(ctx, denom); !found {
+		md := DefaultWarpDenomMetadata(denom)
+		if err := md.Validate(); err != nil {
+			return nil, fmt.Errorf("invalid default metadata for %s: %w", denom, err)
+		}
+		k.bankKeeper.SetDenomMetaData(ctx, md)
+	}
+
 	k.SetToken(ctx, pair)
 
 	if err := k.EnableDynamicPrecompiles(ctx, addr); err != nil {
 		return nil, err
 	}
 	return &pair, nil
+}
+
+// WarpTokenDecimals is the decimals every Hyperlane Warp route on this chain
+// uses; the 64-byte WarpPayload carries raw 18-decimal amounts end to end.
+const WarpTokenDecimals = 18
+
+// DefaultWarpDenomMetadata builds placeholder 18-decimal metadata for a warp
+// denom such as "hyperlane/0x726f...0001".
+func DefaultWarpDenomMetadata(denom string) banktypes.Metadata {
+	suffix := denom
+	if len(suffix) > 16 {
+		suffix = suffix[len(suffix)-16:]
+	}
+	display := "hwt-" + suffix
+	return banktypes.Metadata{
+		Description: "Hyperlane Warp token " + denom,
+		Base:        denom,
+		DenomUnits: []*banktypes.DenomUnit{
+			{Denom: denom, Exponent: 0},
+			{Denom: display, Exponent: WarpTokenDecimals},
+		},
+		Display: display,
+		Name:    "Hyperlane Warp Token",
+		Symbol:  "HWT",
+	}
 }
 
 // RegisterERC20CodeHash sets the codehash for the erc20 precompile account

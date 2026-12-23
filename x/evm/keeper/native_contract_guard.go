@@ -6,6 +6,7 @@ import (
 
 	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/store/prefix"
+	storetypes "cosmossdk.io/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/ethereum/go-ethereum/common"
 
@@ -52,6 +53,22 @@ func (k *Keeper) SetNativeContractWhitelist(ctx sdk.Context, addr common.Address
 	}
 }
 
+// IterateNativeContractWhitelist walks every whitelisted contract address in
+// store order. Used by genesis export so the whitelist survives a restart.
+func (k *Keeper) IterateNativeContractWhitelist(ctx sdk.Context, cb func(addr common.Address) (stop bool)) {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefixNativeContractWhitelist)
+	iter := store.Iterator(nil, nil)
+	defer iter.Close()
+	for ; iter.Valid(); iter.Next() {
+		if v := iter.Value(); len(v) == 0 || v[0] != 1 {
+			continue
+		}
+		if cb(common.BytesToAddress(iter.Key())) {
+			return
+		}
+	}
+}
+
 // hasContractCode reports whether addr currently has non-empty EVM bytecode stored.
 func (k *Keeper) hasContractCode(ctx sdk.Context, addr common.Address) bool {
 	return !types.IsEmptyCodeHash(k.GetCodeHash(ctx, addr).Bytes())
@@ -75,6 +92,10 @@ func (k *Keeper) ValidateNativeContractAccountUpdate(
 	newCodeHash []byte,
 	newBalance *big.Int,
 ) error {
+	// Guard reads run on an infinite gas meter: they are protocol bookkeeping,
+	// and charging them would change the gas every EVM tx and precompile call
+	// pays (StateDB commits happen inside precompile gas accounting).
+	ctx = ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
 	if !k.IsNativeContractTransferRestricted(ctx) {
 		return nil
 	}
@@ -126,6 +147,9 @@ func (k *Keeper) NativeContractSendRestriction(
 	amt sdk.Coins,
 ) (sdk.AccAddress, error) {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
+	// Same reasoning as ValidateNativeContractAccountUpdate: this runs on every
+	// bank send, so its reads must not alter the gas any transfer is charged.
+	sdkCtx = sdkCtx.WithGasMeter(storetypes.NewInfiniteGasMeter())
 	if !k.IsNativeContractTransferRestricted(sdkCtx) {
 		return toAddr, nil
 	}
@@ -137,10 +161,14 @@ func (k *Keeper) NativeContractSendRestriction(
 		return toAddr, nil
 	}
 
-	// Check whether this transfer carries the native ATOS coin.
+	// Check whether this transfer carries a protocol-restricted coin: native
+	// ATOS (liao / active EVM denom) or ATOX (aatox). ATOX has an ERC-20
+	// precompile, so without this a user could transfer() it into a DEX pool
+	// and open an ATOX market, which the V2 plan forbids just like ATOS.
 	evmDenom := types.GetEVMCoinDenom()
 	carriesNative := (evmDenom != "" && amt.AmountOf(evmDenom).IsPositive()) ||
-		amt.AmountOf(atoshitypes.BaseDenom).IsPositive()
+		amt.AmountOf(atoshitypes.BaseDenom).IsPositive() ||
+		amt.AmountOf(atoshitypes.AtoxBaseDenom).IsPositive()
 	if !carriesNative {
 		return toAddr, nil
 	}
@@ -149,8 +177,8 @@ func (k *Keeper) NativeContractSendRestriction(
 	if k.hasContractCode(sdkCtx, toEth) && !k.IsNativeContractWhitelisted(sdkCtx, toEth) {
 		return nil, errorsmod.Wrapf(
 			types.ErrNativeContractTransferForbidden,
-			"cannot send native ATOS to non-whitelisted contract %s",
-			toEth.Hex(),
+			"cannot send ATOS/ATOX (%s) to non-whitelisted contract %s",
+			amt.String(), toEth.Hex(),
 		)
 	}
 

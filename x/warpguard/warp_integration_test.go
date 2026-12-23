@@ -134,6 +134,19 @@ func TestWarpGuard_SecurityAndRoundtrip(t *testing.T) {
 	erc20Params := app.Erc20Keeper.GetParams(ctx)
 	require.True(t, erc20Params.IsDynamicPrecompile(expectedERC20Addr))
 
+	// Default 18-decimal bank metadata is written so the ERC-20 precompile's
+	// name()/symbol()/decimals() do not revert for wallets and DEXes.
+	md, found := app.BankKeeper.GetDenomMetaData(ctx, synthDenom)
+	require.True(t, found, "warp synthetic denom must get bank metadata")
+	require.NoError(t, md.Validate())
+	var displayExp uint32
+	for _, u := range md.DenomUnits {
+		if u.Denom == md.Display {
+			displayExp = u.Exponent
+		}
+	}
+	require.EqualValues(t, 18, displayExp)
+
 	// 4. Renouncing ownership and zero ISM are blocked.
 	_, err = setTokenHandler(ctx, &hlwarptypes.MsgSetToken{
 		Owner:             govAddr,

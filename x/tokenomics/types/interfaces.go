@@ -6,8 +6,10 @@ import (
 
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
+	"github.com/ethereum/go-ethereum/common"
 
 	"github.com/bcp-innovations/hyperlane-cosmos/util"
 
@@ -106,4 +108,25 @@ type AtoxKeeper interface {
 // x/bridgeadapter already imports this module's keeper.
 type TierDispatcher interface {
 	DispatchTierRelease(ctx sdk.Context, cumulativeMiner, cumulativeProject math.Int) (util.HexAddress, error)
+}
+
+// BridgeQuotaController is the x/bridgeadapter V2 quota surface governance
+// drives through MsgSetBridgeOutQuota / MsgSeedLegacyDebts. Declared here (and
+// injected via SetV2Controllers) to keep the import direction one-way.
+type BridgeQuotaController interface {
+	SetBridgeOutQuotaEnabled(ctx sdk.Context, enabled bool)
+	SetGlobalLegacyReleaseCap(ctx sdk.Context, cap math.Int) error
+	SeedLegacyDebt(ctx sdk.Context, addr string, snapshotDebt math.Int) error
+}
+
+// NativeContractGuardController is the x/evm guard surface governance drives
+// through MsgSetNativeContractGuard.
+type NativeContractGuardController interface {
+	SetNativeContractTransferRestricted(ctx sdk.Context, restricted bool)
+	SetNativeContractWhitelist(ctx sdk.Context, addr common.Address, allowed bool)
+}
+
+// DenomMetadataSetter writes bank denom metadata (MsgSetWarpTokenMetadata).
+type DenomMetadataSetter interface {
+	SetDenomMetaData(ctx context.Context, denomMetaData banktypes.Metadata)
 }

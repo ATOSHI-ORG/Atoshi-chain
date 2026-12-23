@@ -13,6 +13,7 @@ import (
 
 	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
+	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
 	"github.com/atoshi-chain/atoshi/v20/x/evm/statedb"
 	"github.com/atoshi-chain/atoshi/v20/x/evm/types"
 )
@@ -159,6 +160,21 @@ func TestNativeContractGuard_AllVectors(t *testing.T) {
 	require.NoError(t, app.BankKeeper.SendCoinsFromModuleToAccount(ctx, types.ModuleName, alice, memeCoins))
 	require.NoError(t, app.BankKeeper.SendCoins(ctx, alice, sdk.AccAddress(contractAddr.Bytes()), memeCoins))
 	require.Equal(t, math.NewInt(50_000), app.BankKeeper.GetBalance(ctx, sdk.AccAddress(contractAddr.Bytes()), memeDenom).Amount)
+
+	// 8b. ATOX (aatox) into the same non-whitelisted contract MUST be rejected
+	// (covers the ATOX ERC-20 precompile transfer path into a DEX pool).
+	atoxCoins := sdk.NewCoins(sdk.NewCoin(atoshitypes.AtoxBaseDenom, math.NewInt(7_000)))
+	require.NoError(t, app.BankKeeper.MintCoins(ctx, types.ModuleName, atoxCoins))
+	require.NoError(t, app.BankKeeper.SendCoinsFromModuleToAccount(ctx, types.ModuleName, alice, atoxCoins))
+	atoxBal := app.BankKeeper.GetBalance(ctx, alice, atoshitypes.AtoxBaseDenom).Amount
+	require.True(t, atoxBal.IsPositive(), "alice must hold ATOX, got %s", atoxBal)
+	// Run the rejected send on a branch: a failed tx discards all its writes.
+	cacheCtx, _ := ctx.CacheContext()
+	err = app.BankKeeper.SendCoins(cacheCtx, alice, sdk.AccAddress(contractAddr.Bytes()),
+		sdk.NewCoins(sdk.NewCoin(atoshitypes.AtoxBaseDenom, atoxBal)))
+	require.ErrorIs(t, err, types.ErrNativeContractTransferForbidden)
+	// ATOX between EOAs stays allowed.
+	require.NoError(t, app.BankKeeper.SendCoins(ctx, alice, bob, sdk.NewCoins(sdk.NewCoin(atoshitypes.AtoxBaseDenom, atoxBal))))
 
 	// 9. Whitelisting an official protocol contract unlocks native ATOS for it.
 	app.EvmKeeper.SetNativeContractWhitelist(ctx, contractAddr, true)

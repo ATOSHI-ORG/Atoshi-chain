@@ -58,11 +58,19 @@ type RejectAtoxIBCDecorator struct {
 	// AtoxDenom is the base denom to refuse. Injected rather than imported so
 	// this package keeps no dependency on x/atox.
 	AtoxDenom string
+
+	// NativeDenom is the native ATOS base denom (liao). V2 relaunch: native
+	// ATOS may only leave this chain through x/bridgeadapter, where the
+	// per-address bridgeOutQuota and rate limits apply. An IBC MsgTransfer
+	// would bypass all of them -- client creation and channel handshakes are
+	// permissionless, and the chain ships a 09-localhost client -- so it is
+	// refused here exactly like ATOX. Empty disables the check.
+	NativeDenom string
 }
 
-// AnteHandle rejects any MsgTransfer carrying ATOX.
+// AnteHandle rejects any MsgTransfer carrying ATOX or native ATOS.
 func (d RejectAtoxIBCDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, next sdk.AnteHandler) (sdk.Context, error) {
-	if d.AtoxDenom == "" {
+	if d.AtoxDenom == "" && d.NativeDenom == "" {
 		return next(ctx, tx, simulate)
 	}
 
@@ -102,12 +110,24 @@ func (d RejectAtoxIBCDecorator) reject(msgs []sdk.Msg, depth int) error {
 			// version adds a multi-denom field, this check has to grow with it
 			// -- the test below pins the single-token shape so the upgrade
 			// fails loudly rather than silently letting ATOX through.
-			if msg.Token.Denom == d.AtoxDenom {
+			if d.AtoxDenom != "" && msg.Token.Denom == d.AtoxDenom {
 				return atoxIBCError(d.AtoxDenom)
+			}
+			if d.NativeDenom != "" && msg.Token.Denom == d.NativeDenom {
+				return nativeIBCError(d.NativeDenom)
 			}
 		}
 	}
 	return nil
+}
+
+func nativeIBCError(denom string) error {
+	return errorsmod.Wrapf(
+		errortypes.ErrInvalidRequest,
+		"%s cannot be transferred over IBC: native ATOS may only leave this "+
+			"chain through the bridge adapter, where per-address quotas apply",
+		denom,
+	)
 }
 
 func atoxIBCError(denom string) error {

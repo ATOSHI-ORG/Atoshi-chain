@@ -6,6 +6,7 @@ import (
 
 	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
+	"cosmossdk.io/store/prefix"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/atoshi-chain/atoshi/v20/x/bridgeadapter/types"
@@ -141,6 +142,23 @@ func (k Keeper) CreditFreeQuota(ctx sdk.Context, addr string, amount math.Int) e
 	q := k.GetAddressQuota(ctx, addr)
 	q.FreeQuota = q.FreeQuota.Add(amount)
 	return k.SetAddressQuota(ctx, addr, q)
+}
+
+// IterateAddressQuotas walks every stored address quota record in store order.
+// Used by genesis export so quotas survive an export/import restart.
+func (k Keeper) IterateAddressQuotas(ctx sdk.Context, cb func(addr string, q AddressQuota) (stop bool)) {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefixAddressQuota)
+	iter := store.Iterator(nil, nil)
+	defer iter.Close()
+	for ; iter.Valid(); iter.Next() {
+		var q AddressQuota
+		if err := json.Unmarshal(iter.Value(), &q); err != nil {
+			panic(fmt.Errorf("failed to unmarshal bridge address quota for %s: %w", string(iter.Key()), err))
+		}
+		if cb(string(iter.Key()), normalizeQuota(q)) {
+			return
+		}
+	}
 }
 
 // AvailableBridgeOutQuota computes an address's currently available bridge-out

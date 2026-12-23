@@ -12,6 +12,7 @@ import (
 	types "github.com/cosmos/cosmos-sdk/types"
 	_ "github.com/cosmos/cosmos-sdk/types/msgservice"
 	_ "github.com/cosmos/cosmos-sdk/types/tx/amino"
+	types1 "github.com/cosmos/cosmos-sdk/x/bank/types"
 	_ "github.com/cosmos/gogoproto/gogoproto"
 	grpc1 "github.com/cosmos/gogoproto/grpc"
 	proto "github.com/cosmos/gogoproto/proto"
@@ -427,6 +428,422 @@ func (m *MsgForceJailResponse) XXX_DiscardUnknown() {
 
 var xxx_messageInfo_MsgForceJailResponse proto.InternalMessageInfo
 
+type MsgSetBridgeOutQuota struct {
+	Authority string `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	Enabled   bool   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// global_legacy_release_cap is the cumulative per-address legacy cap in liao.
+	GlobalLegacyReleaseCap cosmossdk_io_math.Int `protobuf:"bytes,3,opt,name=global_legacy_release_cap,json=globalLegacyReleaseCap,proto3,customtype=cosmossdk.io/math.Int" json:"global_legacy_release_cap"`
+}
+
+func (m *MsgSetBridgeOutQuota) Reset()         { *m = MsgSetBridgeOutQuota{} }
+func (m *MsgSetBridgeOutQuota) String() string { return proto.CompactTextString(m) }
+func (*MsgSetBridgeOutQuota) ProtoMessage()    {}
+func (*MsgSetBridgeOutQuota) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{8}
+}
+func (m *MsgSetBridgeOutQuota) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetBridgeOutQuota) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetBridgeOutQuota.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetBridgeOutQuota) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetBridgeOutQuota.Merge(m, src)
+}
+func (m *MsgSetBridgeOutQuota) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetBridgeOutQuota) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetBridgeOutQuota.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetBridgeOutQuota proto.InternalMessageInfo
+
+func (m *MsgSetBridgeOutQuota) GetAuthority() string {
+	if m != nil {
+		return m.Authority
+	}
+	return ""
+}
+
+func (m *MsgSetBridgeOutQuota) GetEnabled() bool {
+	if m != nil {
+		return m.Enabled
+	}
+	return false
+}
+
+type MsgSetBridgeOutQuotaResponse struct {
+}
+
+func (m *MsgSetBridgeOutQuotaResponse) Reset()         { *m = MsgSetBridgeOutQuotaResponse{} }
+func (m *MsgSetBridgeOutQuotaResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgSetBridgeOutQuotaResponse) ProtoMessage()    {}
+func (*MsgSetBridgeOutQuotaResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{9}
+}
+func (m *MsgSetBridgeOutQuotaResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetBridgeOutQuotaResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetBridgeOutQuotaResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetBridgeOutQuotaResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetBridgeOutQuotaResponse.Merge(m, src)
+}
+func (m *MsgSetBridgeOutQuotaResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetBridgeOutQuotaResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetBridgeOutQuotaResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetBridgeOutQuotaResponse proto.InternalMessageInfo
+
+type LegacyDebtEntry struct {
+	Address      string                `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	SnapshotDebt cosmossdk_io_math.Int `protobuf:"bytes,2,opt,name=snapshot_debt,json=snapshotDebt,proto3,customtype=cosmossdk.io/math.Int" json:"snapshot_debt"`
+}
+
+func (m *LegacyDebtEntry) Reset()         { *m = LegacyDebtEntry{} }
+func (m *LegacyDebtEntry) String() string { return proto.CompactTextString(m) }
+func (*LegacyDebtEntry) ProtoMessage()    {}
+func (*LegacyDebtEntry) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{10}
+}
+func (m *LegacyDebtEntry) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *LegacyDebtEntry) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_LegacyDebtEntry.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *LegacyDebtEntry) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_LegacyDebtEntry.Merge(m, src)
+}
+func (m *LegacyDebtEntry) XXX_Size() int {
+	return m.Size()
+}
+func (m *LegacyDebtEntry) XXX_DiscardUnknown() {
+	xxx_messageInfo_LegacyDebtEntry.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_LegacyDebtEntry proto.InternalMessageInfo
+
+func (m *LegacyDebtEntry) GetAddress() string {
+	if m != nil {
+		return m.Address
+	}
+	return ""
+}
+
+type MsgSeedLegacyDebts struct {
+	Authority string            `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	Entries   []LegacyDebtEntry `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries"`
+}
+
+func (m *MsgSeedLegacyDebts) Reset()         { *m = MsgSeedLegacyDebts{} }
+func (m *MsgSeedLegacyDebts) String() string { return proto.CompactTextString(m) }
+func (*MsgSeedLegacyDebts) ProtoMessage()    {}
+func (*MsgSeedLegacyDebts) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{11}
+}
+func (m *MsgSeedLegacyDebts) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSeedLegacyDebts) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSeedLegacyDebts.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSeedLegacyDebts) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSeedLegacyDebts.Merge(m, src)
+}
+func (m *MsgSeedLegacyDebts) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSeedLegacyDebts) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSeedLegacyDebts.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSeedLegacyDebts proto.InternalMessageInfo
+
+func (m *MsgSeedLegacyDebts) GetAuthority() string {
+	if m != nil {
+		return m.Authority
+	}
+	return ""
+}
+
+func (m *MsgSeedLegacyDebts) GetEntries() []LegacyDebtEntry {
+	if m != nil {
+		return m.Entries
+	}
+	return nil
+}
+
+type MsgSeedLegacyDebtsResponse struct {
+}
+
+func (m *MsgSeedLegacyDebtsResponse) Reset()         { *m = MsgSeedLegacyDebtsResponse{} }
+func (m *MsgSeedLegacyDebtsResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgSeedLegacyDebtsResponse) ProtoMessage()    {}
+func (*MsgSeedLegacyDebtsResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{12}
+}
+func (m *MsgSeedLegacyDebtsResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSeedLegacyDebtsResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSeedLegacyDebtsResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSeedLegacyDebtsResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSeedLegacyDebtsResponse.Merge(m, src)
+}
+func (m *MsgSeedLegacyDebtsResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSeedLegacyDebtsResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSeedLegacyDebtsResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSeedLegacyDebtsResponse proto.InternalMessageInfo
+
+type MsgSetNativeContractGuard struct {
+	Authority string `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	Enabled   bool   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// add_whitelist / remove_whitelist are 0x-prefixed EVM contract addresses.
+	AddWhitelist    []string `protobuf:"bytes,3,rep,name=add_whitelist,json=addWhitelist,proto3" json:"add_whitelist,omitempty"`
+	RemoveWhitelist []string `protobuf:"bytes,4,rep,name=remove_whitelist,json=removeWhitelist,proto3" json:"remove_whitelist,omitempty"`
+}
+
+func (m *MsgSetNativeContractGuard) Reset()         { *m = MsgSetNativeContractGuard{} }
+func (m *MsgSetNativeContractGuard) String() string { return proto.CompactTextString(m) }
+func (*MsgSetNativeContractGuard) ProtoMessage()    {}
+func (*MsgSetNativeContractGuard) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{13}
+}
+func (m *MsgSetNativeContractGuard) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetNativeContractGuard) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetNativeContractGuard.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetNativeContractGuard) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetNativeContractGuard.Merge(m, src)
+}
+func (m *MsgSetNativeContractGuard) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetNativeContractGuard) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetNativeContractGuard.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetNativeContractGuard proto.InternalMessageInfo
+
+func (m *MsgSetNativeContractGuard) GetAuthority() string {
+	if m != nil {
+		return m.Authority
+	}
+	return ""
+}
+
+func (m *MsgSetNativeContractGuard) GetEnabled() bool {
+	if m != nil {
+		return m.Enabled
+	}
+	return false
+}
+
+func (m *MsgSetNativeContractGuard) GetAddWhitelist() []string {
+	if m != nil {
+		return m.AddWhitelist
+	}
+	return nil
+}
+
+func (m *MsgSetNativeContractGuard) GetRemoveWhitelist() []string {
+	if m != nil {
+		return m.RemoveWhitelist
+	}
+	return nil
+}
+
+type MsgSetNativeContractGuardResponse struct {
+}
+
+func (m *MsgSetNativeContractGuardResponse) Reset()         { *m = MsgSetNativeContractGuardResponse{} }
+func (m *MsgSetNativeContractGuardResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgSetNativeContractGuardResponse) ProtoMessage()    {}
+func (*MsgSetNativeContractGuardResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{14}
+}
+func (m *MsgSetNativeContractGuardResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetNativeContractGuardResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetNativeContractGuardResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetNativeContractGuardResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetNativeContractGuardResponse.Merge(m, src)
+}
+func (m *MsgSetNativeContractGuardResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetNativeContractGuardResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetNativeContractGuardResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetNativeContractGuardResponse proto.InternalMessageInfo
+
+type MsgSetWarpTokenMetadata struct {
+	Authority string          `protobuf:"bytes,1,opt,name=authority,proto3" json:"authority,omitempty"`
+	Metadata  types1.Metadata `protobuf:"bytes,2,opt,name=metadata,proto3" json:"metadata"`
+}
+
+func (m *MsgSetWarpTokenMetadata) Reset()         { *m = MsgSetWarpTokenMetadata{} }
+func (m *MsgSetWarpTokenMetadata) String() string { return proto.CompactTextString(m) }
+func (*MsgSetWarpTokenMetadata) ProtoMessage()    {}
+func (*MsgSetWarpTokenMetadata) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{15}
+}
+func (m *MsgSetWarpTokenMetadata) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetWarpTokenMetadata) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetWarpTokenMetadata.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetWarpTokenMetadata) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetWarpTokenMetadata.Merge(m, src)
+}
+func (m *MsgSetWarpTokenMetadata) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetWarpTokenMetadata) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetWarpTokenMetadata.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetWarpTokenMetadata proto.InternalMessageInfo
+
+func (m *MsgSetWarpTokenMetadata) GetAuthority() string {
+	if m != nil {
+		return m.Authority
+	}
+	return ""
+}
+
+func (m *MsgSetWarpTokenMetadata) GetMetadata() types1.Metadata {
+	if m != nil {
+		return m.Metadata
+	}
+	return types1.Metadata{}
+}
+
+type MsgSetWarpTokenMetadataResponse struct {
+}
+
+func (m *MsgSetWarpTokenMetadataResponse) Reset()         { *m = MsgSetWarpTokenMetadataResponse{} }
+func (m *MsgSetWarpTokenMetadataResponse) String() string { return proto.CompactTextString(m) }
+func (*MsgSetWarpTokenMetadataResponse) ProtoMessage()    {}
+func (*MsgSetWarpTokenMetadataResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_b68954b02b82a837, []int{16}
+}
+func (m *MsgSetWarpTokenMetadataResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *MsgSetWarpTokenMetadataResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_MsgSetWarpTokenMetadataResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *MsgSetWarpTokenMetadataResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_MsgSetWarpTokenMetadataResponse.Merge(m, src)
+}
+func (m *MsgSetWarpTokenMetadataResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *MsgSetWarpTokenMetadataResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_MsgSetWarpTokenMetadataResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_MsgSetWarpTokenMetadataResponse proto.InternalMessageInfo
+
 func init() {
 	proto.RegisterType((*MsgClaimMigrationTokens)(nil), "atoshi.tokenomics.v1.MsgClaimMigrationTokens")
 	proto.RegisterType((*MsgClaimMigrationTokensResponse)(nil), "atoshi.tokenomics.v1.MsgClaimMigrationTokensResponse")
@@ -436,61 +853,95 @@ func init() {
 	proto.RegisterType((*MsgSpendSlashPoolResponse)(nil), "atoshi.tokenomics.v1.MsgSpendSlashPoolResponse")
 	proto.RegisterType((*MsgForceJail)(nil), "atoshi.tokenomics.v1.MsgForceJail")
 	proto.RegisterType((*MsgForceJailResponse)(nil), "atoshi.tokenomics.v1.MsgForceJailResponse")
+	proto.RegisterType((*MsgSetBridgeOutQuota)(nil), "atoshi.tokenomics.v1.MsgSetBridgeOutQuota")
+	proto.RegisterType((*MsgSetBridgeOutQuotaResponse)(nil), "atoshi.tokenomics.v1.MsgSetBridgeOutQuotaResponse")
+	proto.RegisterType((*LegacyDebtEntry)(nil), "atoshi.tokenomics.v1.LegacyDebtEntry")
+	proto.RegisterType((*MsgSeedLegacyDebts)(nil), "atoshi.tokenomics.v1.MsgSeedLegacyDebts")
+	proto.RegisterType((*MsgSeedLegacyDebtsResponse)(nil), "atoshi.tokenomics.v1.MsgSeedLegacyDebtsResponse")
+	proto.RegisterType((*MsgSetNativeContractGuard)(nil), "atoshi.tokenomics.v1.MsgSetNativeContractGuard")
+	proto.RegisterType((*MsgSetNativeContractGuardResponse)(nil), "atoshi.tokenomics.v1.MsgSetNativeContractGuardResponse")
+	proto.RegisterType((*MsgSetWarpTokenMetadata)(nil), "atoshi.tokenomics.v1.MsgSetWarpTokenMetadata")
+	proto.RegisterType((*MsgSetWarpTokenMetadataResponse)(nil), "atoshi.tokenomics.v1.MsgSetWarpTokenMetadataResponse")
 }
 
 func init() { proto.RegisterFile("atoshi/tokenomics/v1/tx.proto", fileDescriptor_b68954b02b82a837) }
 
 var fileDescriptor_b68954b02b82a837 = []byte{
-	// 777 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x9c, 0x55, 0x41, 0x6f, 0x12, 0x5b,
-	0x14, 0x66, 0xca, 0x2b, 0xef, 0x71, 0x4b, 0xde, 0x7b, 0x1d, 0x69, 0x0b, 0xd8, 0x02, 0x1d, 0xd3,
-	0x48, 0x48, 0x98, 0x11, 0x9a, 0x36, 0x86, 0x8d, 0x91, 0x1a, 0x13, 0x4d, 0xd0, 0x06, 0xd4, 0x85,
-	0x2e, 0xc8, 0x65, 0xe6, 0x3a, 0xdc, 0xc2, 0xcc, 0x25, 0x73, 0x2f, 0xa4, 0x4d, 0x5c, 0x18, 0x97,
-	0xae, 0xfc, 0x17, 0x1a, 0x57, 0x5d, 0xd4, 0x85, 0x2e, 0x5d, 0x75, 0xd9, 0x74, 0x65, 0x5c, 0x54,
-	0xd3, 0x2e, 0xfa, 0x37, 0xcc, 0x9d, 0xb9, 0x0c, 0xd0, 0x32, 0xb6, 0x76, 0xd3, 0x72, 0xce, 0xf9,
-	0xce, 0x77, 0xcf, 0xf9, 0xce, 0x39, 0x00, 0x96, 0x20, 0x23, 0xb4, 0x85, 0x35, 0x46, 0xda, 0xc8,
-	0x26, 0x16, 0xd6, 0xa9, 0xd6, 0x2f, 0x6a, 0x6c, 0x5b, 0xed, 0x3a, 0x84, 0x11, 0x39, 0xee, 0x85,
-	0xd5, 0x61, 0x58, 0xed, 0x17, 0x53, 0xb3, 0xd0, 0xc2, 0x36, 0xd1, 0xdc, 0xbf, 0x1e, 0x30, 0xb5,
-	0xa0, 0x13, 0x6a, 0x11, 0xaa, 0x59, 0xd4, 0xe4, 0x04, 0x16, 0x35, 0x45, 0x20, 0xe9, 0x05, 0x1a,
-	0xae, 0xa5, 0x79, 0x86, 0x08, 0xc5, 0x4d, 0x62, 0x12, 0xcf, 0xcf, 0x3f, 0x09, 0x6f, 0x5a, 0x30,
-	0x35, 0x21, 0x45, 0x5a, 0xbf, 0xd8, 0x44, 0x0c, 0x16, 0x35, 0x9d, 0x60, 0x5b, 0xc4, 0x57, 0x26,
-	0x57, 0x3c, 0x2c, 0xd0, 0x85, 0x29, 0x5f, 0x24, 0xb0, 0x50, 0xa5, 0xe6, 0x46, 0x07, 0x62, 0xab,
-	0x8a, 0x4d, 0x07, 0x32, 0x4c, 0xec, 0x27, 0x1c, 0x45, 0xe5, 0x12, 0xf8, 0x5b, 0xe7, 0x7e, 0xe4,
-	0x24, 0xa4, 0xac, 0x94, 0x8b, 0x56, 0x12, 0x87, 0x7b, 0x85, 0xb8, 0xa8, 0xed, 0xae, 0x61, 0x38,
-	0x88, 0xd2, 0x3a, 0x73, 0xb0, 0x6d, 0xd6, 0x06, 0x40, 0xb9, 0x0c, 0x22, 0xd0, 0x22, 0x3d, 0x9b,
-	0x25, 0xa6, 0xdc, 0x14, 0x65, 0xff, 0x28, 0x13, 0xfa, 0x7e, 0x94, 0x99, 0xf3, 0xd2, 0xa8, 0xd1,
-	0x56, 0x31, 0xd1, 0x2c, 0xc8, 0x5a, 0xea, 0x03, 0x9b, 0x7d, 0x38, 0xdd, 0xcd, 0x4b, 0x35, 0x91,
-	0x21, 0x2f, 0x83, 0x98, 0x85, 0x9c, 0x76, 0x07, 0x71, 0x15, 0xc8, 0xcb, 0x44, 0x38, 0x1b, 0xce,
-	0xc5, 0x6a, 0x33, 0x9e, 0x6f, 0x93, 0xbb, 0xca, 0xb1, 0x37, 0xa7, 0xbb, 0xf9, 0xc1, 0x63, 0xca,
-	0x32, 0xc8, 0x04, 0xd4, 0x5e, 0x43, 0xb4, 0x4b, 0x6c, 0x8a, 0x94, 0xaf, 0x12, 0xf8, 0xaf, 0x4a,
-	0xcd, 0xa7, 0x5d, 0x03, 0x32, 0xb4, 0x09, 0x1d, 0x68, 0x51, 0x79, 0x1d, 0x44, 0x61, 0x8f, 0xb5,
-	0x88, 0x83, 0xd9, 0xce, 0x85, 0x9d, 0x0d, 0xa1, 0xf2, 0x1d, 0x10, 0xe9, 0xba, 0x0c, 0x6e, 0x6f,
-	0x33, 0xa5, 0x45, 0x75, 0xd2, 0xd8, 0x55, 0xef, 0x95, 0x4a, 0x94, 0x77, 0x2e, 0x1a, 0xf4, 0xd2,
-	0xca, 0xeb, 0xbc, 0xfa, 0x21, 0xe1, 0xdb, 0xd3, 0xdd, 0xfc, 0x0d, 0x31, 0xa6, 0xed, 0xd1, 0x41,
-	0x9d, 0x29, 0x58, 0x49, 0xba, 0x33, 0x1a, 0x75, 0xf9, 0xfd, 0xbd, 0x9f, 0x02, 0xb3, 0x55, 0x6a,
-	0xd6, 0xbb, 0xc8, 0x36, 0xea, 0x1d, 0x48, 0x5b, 0x9b, 0x84, 0x74, 0xae, 0xdc, 0xe1, 0x3a, 0x88,
-	0x3a, 0x48, 0xc7, 0x5d, 0x8c, 0xfc, 0x01, 0xfe, 0x26, 0xcf, 0x87, 0xca, 0x2d, 0x7f, 0xea, 0x7c,
-	0x66, 0x33, 0xa5, 0xa4, 0x2a, 0x32, 0xf8, 0x76, 0xaa, 0x62, 0x3b, 0xd5, 0x0d, 0x82, 0xed, 0xca,
-	0x1a, 0x97, 0xe5, 0xe3, 0x8f, 0x4c, 0xce, 0xc4, 0xac, 0xd5, 0x6b, 0xaa, 0x3a, 0xb1, 0xc4, 0xba,
-	0x8b, 0x7f, 0x05, 0x6a, 0xb4, 0x35, 0xb6, 0xd3, 0x45, 0xd4, 0x4d, 0xa0, 0x63, 0x3b, 0x52, 0xbe,
-	0x7d, 0x5e, 0xc2, 0x95, 0x00, 0x09, 0xc7, 0x35, 0x51, 0xae, 0x83, 0xe4, 0x39, 0xa7, 0x2f, 0xe3,
-	0xa7, 0x29, 0x10, 0xab, 0x52, 0xf3, 0x3e, 0x71, 0x74, 0xf4, 0x10, 0xe2, 0xab, 0x2b, 0xf8, 0x08,
-	0xcc, 0xf6, 0x61, 0x07, 0x1b, 0x90, 0x11, 0xa7, 0x01, 0x3d, 0x94, 0x50, 0x72, 0xf9, 0x70, 0xaf,
-	0xb0, 0x24, 0xf2, 0x9f, 0x0d, 0x30, 0xe3, 0x44, 0xff, 0xf7, 0xcf, 0xf8, 0xe5, 0x12, 0x98, 0xdb,
-	0x82, 0xb8, 0xd3, 0x30, 0x7a, 0xde, 0x7a, 0x37, 0x28, 0xd2, 0x89, 0x6d, 0xd0, 0x44, 0x38, 0x2b,
-	0xe5, 0xc2, 0xb5, 0x6b, 0x3c, 0x78, 0x4f, 0xc4, 0xea, 0x5e, 0x48, 0x5e, 0x04, 0x51, 0x46, 0xac,
-	0x26, 0x65, 0xc4, 0x46, 0x89, 0xbf, 0xb2, 0x52, 0xee, 0x9f, 0xda, 0xd0, 0x21, 0xcf, 0x83, 0x88,
-	0x83, 0x20, 0x25, 0x76, 0x62, 0x9a, 0x97, 0x55, 0x13, 0x56, 0x79, 0xf5, 0xbc, 0xb2, 0xd9, 0x00,
-	0x65, 0x7d, 0x99, 0x94, 0x79, 0x10, 0x1f, 0xb5, 0x07, 0x7a, 0x96, 0x3e, 0x87, 0x41, 0xb8, 0x4a,
-	0x4d, 0xf9, 0x15, 0x88, 0x4f, 0xfc, 0x6a, 0x29, 0x4c, 0x3e, 0x9d, 0x80, 0x6b, 0x4e, 0xad, 0xfd,
-	0x11, 0x7c, 0x50, 0x85, 0x6c, 0x80, 0xd8, 0xd8, 0xe1, 0xaf, 0x04, 0xd2, 0x8c, 0xc2, 0x52, 0x85,
-	0x4b, 0xc1, 0xfc, 0x57, 0xb6, 0xc0, 0xbf, 0x67, 0xce, 0xef, 0x66, 0x20, 0xc1, 0x38, 0x30, 0xa5,
-	0x5d, 0x12, 0xe8, 0xbf, 0xf5, 0x02, 0x44, 0x87, 0x3b, 0xaa, 0x04, 0x66, 0xfb, 0x98, 0x54, 0xfe,
-	0x62, 0xcc, 0x80, 0x3c, 0x35, 0xfd, 0x9a, 0x9f, 0x5a, 0xe5, 0xf1, 0xfe, 0x71, 0x5a, 0x3a, 0x38,
-	0x4e, 0x4b, 0x3f, 0x8f, 0xd3, 0xd2, 0xbb, 0x93, 0x74, 0xe8, 0xe0, 0x24, 0x1d, 0xfa, 0x76, 0x92,
-	0x0e, 0x3d, 0x5f, 0x1b, 0xb9, 0x59, 0x8f, 0xb6, 0xa0, 0xb7, 0x20, 0xb6, 0x85, 0xa1, 0xf5, 0x4b,
-	0xb7, 0xc6, 0x77, 0xc5, 0x3d, 0xe3, 0x66, 0xc4, 0xfd, 0xa9, 0x59, 0xfd, 0x15, 0x00, 0x00, 0xff,
-	0xff, 0x8a, 0x50, 0xa3, 0xe0, 0x45, 0x07, 0x00, 0x00,
+	// 1182 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xb4, 0x57, 0xcd, 0x6f, 0x1b, 0x45,
+	0x14, 0xcf, 0x26, 0x6d, 0x1a, 0x4f, 0x5c, 0xd2, 0x2c, 0x6e, 0xea, 0x98, 0xc4, 0x49, 0x36, 0x0a,
+	0x98, 0x20, 0xef, 0x36, 0xae, 0x12, 0xc0, 0x48, 0x7c, 0x24, 0x81, 0x8a, 0x0a, 0xb7, 0xc1, 0x06,
+	0x2a, 0x81, 0x90, 0x35, 0xde, 0x1d, 0xd6, 0x53, 0xef, 0xee, 0xac, 0x76, 0xc6, 0xa6, 0x91, 0x7a,
+	0x40, 0x15, 0x27, 0x0e, 0x88, 0x3f, 0x81, 0x1b, 0x88, 0x53, 0x0e, 0xe5, 0xc2, 0x91, 0x53, 0x8f,
+	0x55, 0x39, 0x80, 0x38, 0x14, 0x94, 0x1c, 0xf2, 0x67, 0x80, 0x76, 0x77, 0x76, 0xfc, 0xb1, 0x5e,
+	0xe7, 0x03, 0x71, 0x49, 0x32, 0xef, 0xfd, 0xde, 0xd7, 0xef, 0xbd, 0x7d, 0x33, 0x01, 0x8b, 0x90,
+	0x11, 0xda, 0xc4, 0x1a, 0x23, 0x2d, 0xe4, 0x10, 0x1b, 0xeb, 0x54, 0xeb, 0x6c, 0x68, 0xec, 0xbe,
+	0xea, 0x7a, 0x84, 0x11, 0x39, 0x13, 0xaa, 0xd5, 0xae, 0x5a, 0xed, 0x6c, 0xe4, 0x66, 0xa1, 0x8d,
+	0x1d, 0xa2, 0x05, 0x3f, 0x43, 0x60, 0xee, 0x9a, 0x4e, 0xa8, 0x4d, 0xa8, 0x66, 0x53, 0xd3, 0x77,
+	0x60, 0x53, 0x93, 0x2b, 0xe6, 0x43, 0x45, 0x3d, 0x38, 0x69, 0xe1, 0x81, 0xab, 0x32, 0x26, 0x31,
+	0x49, 0x28, 0xf7, 0xff, 0xe2, 0xd2, 0x3c, 0xf7, 0xd4, 0x80, 0x14, 0x69, 0x9d, 0x8d, 0x06, 0x62,
+	0x70, 0x43, 0xd3, 0x09, 0x76, 0x62, 0x7a, 0xa7, 0x25, 0xf4, 0xfe, 0x81, 0xeb, 0xd7, 0x86, 0x57,
+	0xd4, 0x2d, 0x20, 0x80, 0x29, 0xbf, 0x48, 0xe0, 0x5a, 0x85, 0x9a, 0x3b, 0x16, 0xc4, 0x76, 0x05,
+	0x9b, 0x1e, 0x64, 0x98, 0x38, 0x1f, 0xf9, 0x28, 0x2a, 0x97, 0xc0, 0x25, 0xdd, 0x97, 0x23, 0x2f,
+	0x2b, 0x2d, 0x4b, 0x85, 0xd4, 0x76, 0xf6, 0xe9, 0xa3, 0x62, 0x86, 0xe7, 0xfe, 0x8e, 0x61, 0x78,
+	0x88, 0xd2, 0x1a, 0xf3, 0xb0, 0x63, 0x56, 0x23, 0xa0, 0x5c, 0x06, 0x93, 0xd0, 0x26, 0x6d, 0x87,
+	0x65, 0xc7, 0x03, 0x13, 0xe5, 0xf1, 0xb3, 0xa5, 0xb1, 0x3f, 0x9f, 0x2d, 0x5d, 0x0d, 0xcd, 0xa8,
+	0xd1, 0x52, 0x31, 0xd1, 0x6c, 0xc8, 0x9a, 0xea, 0xfb, 0x0e, 0xfb, 0xf1, 0xf8, 0x60, 0x5d, 0xaa,
+	0x72, 0x0b, 0x79, 0x05, 0xa4, 0x6d, 0xe4, 0xb5, 0x2c, 0xe4, 0xb3, 0x44, 0xbe, 0xc8, 0x4e, 0x2c,
+	0x4f, 0x14, 0xd2, 0xd5, 0xe9, 0x50, 0xb6, 0xe7, 0x8b, 0xca, 0xe9, 0x87, 0xc7, 0x07, 0xeb, 0x51,
+	0x30, 0x65, 0x05, 0x2c, 0x25, 0xe4, 0x5e, 0x45, 0xd4, 0x25, 0x0e, 0x45, 0xca, 0xaf, 0x12, 0x98,
+	0xa9, 0x50, 0xf3, 0x63, 0xd7, 0x80, 0x0c, 0xed, 0x41, 0x0f, 0xda, 0x54, 0xde, 0x02, 0x29, 0xd8,
+	0x66, 0x4d, 0xe2, 0x61, 0xb6, 0x7f, 0x62, 0x65, 0x5d, 0xa8, 0xfc, 0x16, 0x98, 0x74, 0x03, 0x0f,
+	0x41, 0x6d, 0xd3, 0xa5, 0x05, 0x75, 0xd8, 0x58, 0xa8, 0x61, 0x94, 0xed, 0x94, 0x5f, 0x39, 0x2f,
+	0x30, 0x34, 0x2b, 0x6f, 0xf9, 0xd9, 0x77, 0x1d, 0x7e, 0x73, 0x7c, 0xb0, 0xbe, 0xca, 0xdb, 0x74,
+	0xbf, 0xb7, 0x51, 0x03, 0x09, 0x2b, 0xf3, 0x41, 0x8f, 0x7a, 0x45, 0xa2, 0xbe, 0x1f, 0xc6, 0xc1,
+	0x6c, 0x85, 0x9a, 0x35, 0x17, 0x39, 0x46, 0xcd, 0x82, 0xb4, 0xb9, 0x47, 0x88, 0x75, 0xee, 0x0a,
+	0xb7, 0x40, 0xca, 0x43, 0x3a, 0x76, 0x31, 0x12, 0x0d, 0x1c, 0x61, 0x27, 0xa0, 0x72, 0x53, 0x74,
+	0xdd, 0xef, 0xd9, 0x74, 0x69, 0x5e, 0xe5, 0x16, 0xfe, 0xf4, 0xaa, 0x7c, 0x3a, 0xd5, 0x1d, 0x82,
+	0x9d, 0xed, 0x4d, 0x9f, 0x96, 0x9f, 0xfe, 0x5a, 0x2a, 0x98, 0x98, 0x35, 0xdb, 0x0d, 0x55, 0x27,
+	0x36, 0xff, 0x1c, 0xf8, 0xaf, 0x22, 0x35, 0x5a, 0x1a, 0xdb, 0x77, 0x11, 0x0d, 0x0c, 0x68, 0xdf,
+	0x8c, 0x94, 0x5f, 0x8b, 0x53, 0xb8, 0x96, 0x40, 0x61, 0x3f, 0x27, 0xca, 0x0b, 0x60, 0x3e, 0x26,
+	0x14, 0x34, 0xfe, 0x3c, 0x0e, 0xd2, 0x15, 0x6a, 0xbe, 0x47, 0x3c, 0x1d, 0xdd, 0x82, 0xf8, 0xfc,
+	0x0c, 0xde, 0x06, 0xb3, 0x1d, 0x68, 0x61, 0x03, 0x32, 0xe2, 0xd5, 0x61, 0x88, 0xe2, 0x4c, 0xae,
+	0x3c, 0x7d, 0x54, 0x5c, 0xe4, 0xf6, 0x9f, 0x44, 0x98, 0x7e, 0x47, 0x57, 0x3a, 0x03, 0x72, 0xb9,
+	0x04, 0xae, 0xde, 0x83, 0xd8, 0xaa, 0x1b, 0xed, 0x70, 0xbc, 0xeb, 0x14, 0xe9, 0xc4, 0x31, 0x68,
+	0x76, 0x62, 0x59, 0x2a, 0x4c, 0x54, 0x9f, 0xf7, 0x95, 0xbb, 0x5c, 0x57, 0x0b, 0x55, 0xf2, 0x02,
+	0x48, 0x31, 0x62, 0x37, 0x28, 0x23, 0x0e, 0xca, 0x5e, 0x58, 0x96, 0x0a, 0x53, 0xd5, 0xae, 0x40,
+	0x9e, 0x03, 0x93, 0x1e, 0x82, 0x94, 0x38, 0xd9, 0x8b, 0x7e, 0x5a, 0x55, 0x7e, 0x2a, 0xdf, 0x88,
+	0x33, 0xbb, 0x9c, 0xc0, 0xac, 0xa0, 0x49, 0x99, 0x03, 0x99, 0xde, 0xb3, 0xe0, 0xf3, 0xeb, 0xf1,
+	0x40, 0x51, 0x43, 0x6c, 0xdb, 0xc3, 0x86, 0x89, 0xee, 0xb4, 0xd9, 0x87, 0x6d, 0xc2, 0xe0, 0xb9,
+	0x79, 0xcd, 0x82, 0x4b, 0xc8, 0x81, 0x0d, 0x0b, 0x19, 0x01, 0x9b, 0x53, 0xd5, 0xe8, 0x28, 0x7f,
+	0x0e, 0xe6, 0x4d, 0x8b, 0x34, 0xa0, 0x55, 0xb7, 0x90, 0x09, 0xf5, 0xfd, 0xba, 0x87, 0x2c, 0x04,
+	0x29, 0xaa, 0xeb, 0xd0, 0x0d, 0x58, 0x3a, 0xdd, 0x12, 0x9a, 0x0b, 0x9d, 0x7c, 0x10, 0xf8, 0xa8,
+	0x86, 0x2e, 0x76, 0xa0, 0x5b, 0x7e, 0x23, 0x4e, 0x4b, 0x21, 0x69, 0xe0, 0x06, 0xab, 0x55, 0xf2,
+	0x60, 0x61, 0x98, 0x5c, 0xd0, 0xf4, 0xad, 0x04, 0x66, 0xc2, 0x88, 0xbb, 0xa8, 0xc1, 0xde, 0x75,
+	0x98, 0xb7, 0xef, 0x6f, 0xdd, 0x68, 0x6e, 0x4e, 0xdc, 0xba, 0x1c, 0x28, 0xdf, 0x04, 0x97, 0xa9,
+	0x03, 0x5d, 0xda, 0x24, 0xac, 0x6e, 0xa0, 0xc6, 0x59, 0x96, 0x6f, 0x3a, 0x32, 0xf4, 0x33, 0x50,
+	0x7e, 0x93, 0x80, 0x1c, 0x64, 0x8c, 0x8c, 0x6e, 0x5e, 0xe7, 0xdf, 0x98, 0xb7, 0xfc, 0xae, 0x31,
+	0x0f, 0x23, 0xff, 0x1b, 0xf0, 0x17, 0xc3, 0xda, 0xf0, 0x95, 0x39, 0xc0, 0x41, 0xef, 0xee, 0x8c,
+	0x1c, 0x94, 0x5f, 0x8f, 0x37, 0xe2, 0xc5, 0xc4, 0x46, 0xf4, 0xa5, 0xaf, 0x2c, 0x80, 0x5c, 0x5c,
+	0x2a, 0x9a, 0xf0, 0x8f, 0x14, 0x6e, 0x06, 0xc4, 0x6e, 0x43, 0x86, 0x3b, 0x68, 0x87, 0x38, 0xcc,
+	0x83, 0x3a, 0xbb, 0xd9, 0x86, 0x9e, 0xf1, 0x3f, 0x0c, 0xec, 0x2a, 0xb8, 0x0c, 0x0d, 0xa3, 0xfe,
+	0x65, 0x13, 0x33, 0x64, 0x61, 0x1a, 0xee, 0xcc, 0x54, 0x35, 0x0d, 0x0d, 0xe3, 0x6e, 0x24, 0x93,
+	0x5f, 0x06, 0x57, 0x3c, 0x64, 0x93, 0x0e, 0xea, 0xc1, 0x5d, 0x08, 0x70, 0x33, 0xa1, 0x5c, 0x40,
+	0xcb, 0x6f, 0xc7, 0x89, 0x29, 0x26, 0x4f, 0xe8, 0x90, 0x1a, 0x95, 0x55, 0xb0, 0x92, 0xa8, 0x14,
+	0x34, 0xfd, 0x1e, 0xbe, 0x14, 0x6a, 0x88, 0xdd, 0x85, 0x9e, 0x1b, 0x5c, 0xb3, 0x15, 0xc4, 0xa0,
+	0x01, 0xff, 0xc3, 0x57, 0xbd, 0x0b, 0xa6, 0x6c, 0xee, 0x83, 0xdf, 0xa9, 0x8b, 0xdd, 0x9b, 0xc3,
+	0x69, 0x89, 0x9b, 0x23, 0x0a, 0xd4, 0x3b, 0x18, 0xc2, 0xb2, 0xfc, 0x66, 0x9c, 0x80, 0x57, 0x92,
+	0x09, 0x88, 0x65, 0xcf, 0x9f, 0x11, 0xc3, 0x54, 0x51, 0xf1, 0xa5, 0xef, 0x2f, 0x81, 0x89, 0x0a,
+	0x35, 0xe5, 0x07, 0x20, 0x33, 0xf4, 0xa9, 0x54, 0x1c, 0x3e, 0xd7, 0x09, 0xaf, 0x93, 0xdc, 0xe6,
+	0x99, 0xe0, 0x51, 0x16, 0xb2, 0x01, 0xd2, 0x7d, 0x0f, 0x99, 0xb5, 0x44, 0x37, 0xbd, 0xb0, 0x5c,
+	0xf1, 0x54, 0x30, 0x11, 0xe5, 0x1e, 0x78, 0x6e, 0xe0, 0x39, 0xf1, 0x52, 0xa2, 0x83, 0x7e, 0x60,
+	0x4e, 0x3b, 0x25, 0x50, 0xc4, 0xfa, 0x0c, 0xa4, 0xba, 0x77, 0xae, 0x92, 0x68, 0x2d, 0x30, 0xb9,
+	0xf5, 0x93, 0x31, 0xc2, 0x39, 0x05, 0xb3, 0xf1, 0x0b, 0x28, 0xd9, 0x41, 0x0c, 0x9b, 0x2b, 0x9d,
+	0x1e, 0x2b, 0x82, 0xda, 0x60, 0x66, 0x70, 0x7b, 0x16, 0x46, 0xb8, 0xe9, 0x43, 0xe6, 0xae, 0x9f,
+	0x16, 0x29, 0xc2, 0x3d, 0x94, 0xc0, 0x5c, 0xc2, 0xe6, 0xd2, 0x46, 0x65, 0x3f, 0xc4, 0x20, 0xf7,
+	0xea, 0x19, 0x0d, 0x44, 0x12, 0x0f, 0x40, 0x66, 0xe8, 0x5a, 0x28, 0x8e, 0x72, 0x18, 0x83, 0x8f,
+	0xf8, 0x2a, 0x46, 0x7d, 0x9b, 0xb9, 0x8b, 0x5f, 0xf9, 0xfb, 0x60, 0xfb, 0xce, 0xe3, 0xc3, 0xbc,
+	0xf4, 0xe4, 0x30, 0x2f, 0xfd, 0x7d, 0x98, 0x97, 0xbe, 0x3b, 0xca, 0x8f, 0x3d, 0x39, 0xca, 0x8f,
+	0xfd, 0x71, 0x94, 0x1f, 0xfb, 0x74, 0xb3, 0xe7, 0xa9, 0x19, 0x46, 0x28, 0xea, 0x4d, 0x88, 0x1d,
+	0x7e, 0xd0, 0x3a, 0xa5, 0xeb, 0xfd, 0x8b, 0x22, 0x78, 0x7d, 0x36, 0x26, 0x83, 0xff, 0x90, 0x6e,
+	0xfc, 0x1b, 0x00, 0x00, 0xff, 0xff, 0x6c, 0x74, 0xe0, 0xb0, 0x1c, 0x0e, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -515,6 +966,17 @@ type MsgClient interface {
 	// ForceJail lets governance forcefully jail (or permanently tombstone) a validator
 	// immediately, removing it from the active consensus set at the next EndBlock.
 	ForceJail(ctx context.Context, in *MsgForceJail, opts ...grpc.CallOption) (*MsgForceJailResponse, error)
+	// SetBridgeOutQuota toggles per-address bridge-out quota enforcement and
+	// sets the global per-address legacy release cap (R0 10,000 -> R1 20,000 ...).
+	SetBridgeOutQuota(ctx context.Context, in *MsgSetBridgeOutQuota, opts ...grpc.CallOption) (*MsgSetBridgeOutQuotaResponse, error)
+	// SeedLegacyDebts records snapshot users' historical legacy debt in batches.
+	SeedLegacyDebts(ctx context.Context, in *MsgSeedLegacyDebts, opts ...grpc.CallOption) (*MsgSeedLegacyDebtsResponse, error)
+	// SetNativeContractGuard toggles the ATOS/ATOX smart-contract guard and edits
+	// its contract whitelist.
+	SetNativeContractGuard(ctx context.Context, in *MsgSetNativeContractGuard, opts ...grpc.CallOption) (*MsgSetNativeContractGuardResponse, error)
+	// SetWarpTokenMetadata sets bank denom metadata (name/symbol/decimals) for a
+	// Hyperlane Warp denom (hyperlane/...), e.g. the legacy Meme token.
+	SetWarpTokenMetadata(ctx context.Context, in *MsgSetWarpTokenMetadata, opts ...grpc.CallOption) (*MsgSetWarpTokenMetadataResponse, error)
 }
 
 type msgClient struct {
@@ -561,6 +1023,42 @@ func (c *msgClient) ForceJail(ctx context.Context, in *MsgForceJail, opts ...grp
 	return out, nil
 }
 
+func (c *msgClient) SetBridgeOutQuota(ctx context.Context, in *MsgSetBridgeOutQuota, opts ...grpc.CallOption) (*MsgSetBridgeOutQuotaResponse, error) {
+	out := new(MsgSetBridgeOutQuotaResponse)
+	err := c.cc.Invoke(ctx, "/atoshi.tokenomics.v1.Msg/SetBridgeOutQuota", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SeedLegacyDebts(ctx context.Context, in *MsgSeedLegacyDebts, opts ...grpc.CallOption) (*MsgSeedLegacyDebtsResponse, error) {
+	out := new(MsgSeedLegacyDebtsResponse)
+	err := c.cc.Invoke(ctx, "/atoshi.tokenomics.v1.Msg/SeedLegacyDebts", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SetNativeContractGuard(ctx context.Context, in *MsgSetNativeContractGuard, opts ...grpc.CallOption) (*MsgSetNativeContractGuardResponse, error) {
+	out := new(MsgSetNativeContractGuardResponse)
+	err := c.cc.Invoke(ctx, "/atoshi.tokenomics.v1.Msg/SetNativeContractGuard", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *msgClient) SetWarpTokenMetadata(ctx context.Context, in *MsgSetWarpTokenMetadata, opts ...grpc.CallOption) (*MsgSetWarpTokenMetadataResponse, error) {
+	out := new(MsgSetWarpTokenMetadataResponse)
+	err := c.cc.Invoke(ctx, "/atoshi.tokenomics.v1.Msg/SetWarpTokenMetadata", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MsgServer is the server API for Msg service.
 type MsgServer interface {
 	// ClaimMigrationTokens lets a user redeem the pre-mine migration airdrop via Merkle proof.
@@ -573,6 +1071,17 @@ type MsgServer interface {
 	// ForceJail lets governance forcefully jail (or permanently tombstone) a validator
 	// immediately, removing it from the active consensus set at the next EndBlock.
 	ForceJail(context.Context, *MsgForceJail) (*MsgForceJailResponse, error)
+	// SetBridgeOutQuota toggles per-address bridge-out quota enforcement and
+	// sets the global per-address legacy release cap (R0 10,000 -> R1 20,000 ...).
+	SetBridgeOutQuota(context.Context, *MsgSetBridgeOutQuota) (*MsgSetBridgeOutQuotaResponse, error)
+	// SeedLegacyDebts records snapshot users' historical legacy debt in batches.
+	SeedLegacyDebts(context.Context, *MsgSeedLegacyDebts) (*MsgSeedLegacyDebtsResponse, error)
+	// SetNativeContractGuard toggles the ATOS/ATOX smart-contract guard and edits
+	// its contract whitelist.
+	SetNativeContractGuard(context.Context, *MsgSetNativeContractGuard) (*MsgSetNativeContractGuardResponse, error)
+	// SetWarpTokenMetadata sets bank denom metadata (name/symbol/decimals) for a
+	// Hyperlane Warp denom (hyperlane/...), e.g. the legacy Meme token.
+	SetWarpTokenMetadata(context.Context, *MsgSetWarpTokenMetadata) (*MsgSetWarpTokenMetadataResponse, error)
 }
 
 // UnimplementedMsgServer can be embedded to have forward compatible implementations.
@@ -590,6 +1099,18 @@ func (*UnimplementedMsgServer) SpendSlashPool(ctx context.Context, req *MsgSpend
 }
 func (*UnimplementedMsgServer) ForceJail(ctx context.Context, req *MsgForceJail) (*MsgForceJailResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ForceJail not implemented")
+}
+func (*UnimplementedMsgServer) SetBridgeOutQuota(ctx context.Context, req *MsgSetBridgeOutQuota) (*MsgSetBridgeOutQuotaResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetBridgeOutQuota not implemented")
+}
+func (*UnimplementedMsgServer) SeedLegacyDebts(ctx context.Context, req *MsgSeedLegacyDebts) (*MsgSeedLegacyDebtsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SeedLegacyDebts not implemented")
+}
+func (*UnimplementedMsgServer) SetNativeContractGuard(ctx context.Context, req *MsgSetNativeContractGuard) (*MsgSetNativeContractGuardResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetNativeContractGuard not implemented")
+}
+func (*UnimplementedMsgServer) SetWarpTokenMetadata(ctx context.Context, req *MsgSetWarpTokenMetadata) (*MsgSetWarpTokenMetadataResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetWarpTokenMetadata not implemented")
 }
 
 func RegisterMsgServer(s grpc1.Server, srv MsgServer) {
@@ -668,6 +1189,78 @@ func _Msg_ForceJail_Handler(srv interface{}, ctx context.Context, dec func(inter
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Msg_SetBridgeOutQuota_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetBridgeOutQuota)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetBridgeOutQuota(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/atoshi.tokenomics.v1.Msg/SetBridgeOutQuota",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetBridgeOutQuota(ctx, req.(*MsgSetBridgeOutQuota))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SeedLegacyDebts_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSeedLegacyDebts)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SeedLegacyDebts(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/atoshi.tokenomics.v1.Msg/SeedLegacyDebts",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SeedLegacyDebts(ctx, req.(*MsgSeedLegacyDebts))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SetNativeContractGuard_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetNativeContractGuard)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetNativeContractGuard(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/atoshi.tokenomics.v1.Msg/SetNativeContractGuard",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetNativeContractGuard(ctx, req.(*MsgSetNativeContractGuard))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Msg_SetWarpTokenMetadata_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MsgSetWarpTokenMetadata)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MsgServer).SetWarpTokenMetadata(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/atoshi.tokenomics.v1.Msg/SetWarpTokenMetadata",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MsgServer).SetWarpTokenMetadata(ctx, req.(*MsgSetWarpTokenMetadata))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Msg_serviceDesc = _Msg_serviceDesc
 var _Msg_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "atoshi.tokenomics.v1.Msg",
@@ -688,6 +1281,22 @@ var _Msg_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ForceJail",
 			Handler:    _Msg_ForceJail_Handler,
+		},
+		{
+			MethodName: "SetBridgeOutQuota",
+			Handler:    _Msg_SetBridgeOutQuota_Handler,
+		},
+		{
+			MethodName: "SeedLegacyDebts",
+			Handler:    _Msg_SeedLegacyDebts_Handler,
+		},
+		{
+			MethodName: "SetNativeContractGuard",
+			Handler:    _Msg_SetNativeContractGuard_Handler,
+		},
+		{
+			MethodName: "SetWarpTokenMetadata",
+			Handler:    _Msg_SetWarpTokenMetadata_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -985,6 +1594,330 @@ func (m *MsgForceJailResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *MsgSetBridgeOutQuota) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetBridgeOutQuota) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetBridgeOutQuota) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size := m.GlobalLegacyReleaseCap.Size()
+		i -= size
+		if _, err := m.GlobalLegacyReleaseCap.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintTx(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x1a
+	if m.Enabled {
+		i--
+		if m.Enabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Authority) > 0 {
+		i -= len(m.Authority)
+		copy(dAtA[i:], m.Authority)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Authority)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSetBridgeOutQuotaResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetBridgeOutQuotaResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetBridgeOutQuotaResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *LegacyDebtEntry) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *LegacyDebtEntry) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *LegacyDebtEntry) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size := m.SnapshotDebt.Size()
+		i -= size
+		if _, err := m.SnapshotDebt.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintTx(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Address) > 0 {
+		i -= len(m.Address)
+		copy(dAtA[i:], m.Address)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Address)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSeedLegacyDebts) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSeedLegacyDebts) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSeedLegacyDebts) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Entries) > 0 {
+		for iNdEx := len(m.Entries) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Entries[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintTx(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x12
+		}
+	}
+	if len(m.Authority) > 0 {
+		i -= len(m.Authority)
+		copy(dAtA[i:], m.Authority)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Authority)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSeedLegacyDebtsResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSeedLegacyDebtsResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSeedLegacyDebtsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSetNativeContractGuard) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetNativeContractGuard) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetNativeContractGuard) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.RemoveWhitelist) > 0 {
+		for iNdEx := len(m.RemoveWhitelist) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.RemoveWhitelist[iNdEx])
+			copy(dAtA[i:], m.RemoveWhitelist[iNdEx])
+			i = encodeVarintTx(dAtA, i, uint64(len(m.RemoveWhitelist[iNdEx])))
+			i--
+			dAtA[i] = 0x22
+		}
+	}
+	if len(m.AddWhitelist) > 0 {
+		for iNdEx := len(m.AddWhitelist) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.AddWhitelist[iNdEx])
+			copy(dAtA[i:], m.AddWhitelist[iNdEx])
+			i = encodeVarintTx(dAtA, i, uint64(len(m.AddWhitelist[iNdEx])))
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	if m.Enabled {
+		i--
+		if m.Enabled {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x10
+	}
+	if len(m.Authority) > 0 {
+		i -= len(m.Authority)
+		copy(dAtA[i:], m.Authority)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Authority)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSetNativeContractGuardResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetNativeContractGuardResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetNativeContractGuardResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSetWarpTokenMetadata) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetWarpTokenMetadata) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetWarpTokenMetadata) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.Metadata.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintTx(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Authority) > 0 {
+		i -= len(m.Authority)
+		copy(dAtA[i:], m.Authority)
+		i = encodeVarintTx(dAtA, i, uint64(len(m.Authority)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *MsgSetWarpTokenMetadataResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *MsgSetWarpTokenMetadataResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *MsgSetWarpTokenMetadataResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintTx(dAtA []byte, offset int, v uint64) int {
 	offset -= sovTx(v)
 	base := offset
@@ -1110,6 +2043,137 @@ func (m *MsgForceJail) Size() (n int) {
 }
 
 func (m *MsgForceJailResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *MsgSetBridgeOutQuota) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authority)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	if m.Enabled {
+		n += 2
+	}
+	l = m.GlobalLegacyReleaseCap.Size()
+	n += 1 + l + sovTx(uint64(l))
+	return n
+}
+
+func (m *MsgSetBridgeOutQuotaResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *LegacyDebtEntry) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Address)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	l = m.SnapshotDebt.Size()
+	n += 1 + l + sovTx(uint64(l))
+	return n
+}
+
+func (m *MsgSeedLegacyDebts) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authority)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	if len(m.Entries) > 0 {
+		for _, e := range m.Entries {
+			l = e.Size()
+			n += 1 + l + sovTx(uint64(l))
+		}
+	}
+	return n
+}
+
+func (m *MsgSeedLegacyDebtsResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *MsgSetNativeContractGuard) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authority)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	if m.Enabled {
+		n += 2
+	}
+	if len(m.AddWhitelist) > 0 {
+		for _, s := range m.AddWhitelist {
+			l = len(s)
+			n += 1 + l + sovTx(uint64(l))
+		}
+	}
+	if len(m.RemoveWhitelist) > 0 {
+		for _, s := range m.RemoveWhitelist {
+			l = len(s)
+			n += 1 + l + sovTx(uint64(l))
+		}
+	}
+	return n
+}
+
+func (m *MsgSetNativeContractGuardResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *MsgSetWarpTokenMetadata) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Authority)
+	if l > 0 {
+		n += 1 + l + sovTx(uint64(l))
+	}
+	l = m.Metadata.Size()
+	n += 1 + l + sovTx(uint64(l))
+	return n
+}
+
+func (m *MsgSetWarpTokenMetadataResponse) Size() (n int) {
 	if m == nil {
 		return 0
 	}
@@ -1897,6 +2961,855 @@ func (m *MsgForceJailResponse) Unmarshal(dAtA []byte) error {
 		}
 		if fieldNum <= 0 {
 			return fmt.Errorf("proto: MsgForceJailResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetBridgeOutQuota) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetBridgeOutQuota: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetBridgeOutQuota: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authority", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authority = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Enabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Enabled = bool(v != 0)
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field GlobalLegacyReleaseCap", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.GlobalLegacyReleaseCap.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetBridgeOutQuotaResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetBridgeOutQuotaResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetBridgeOutQuotaResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *LegacyDebtEntry) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: LegacyDebtEntry: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: LegacyDebtEntry: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Address", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Address = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field SnapshotDebt", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.SnapshotDebt.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSeedLegacyDebts) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSeedLegacyDebts: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSeedLegacyDebts: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authority", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authority = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Entries", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Entries = append(m.Entries, LegacyDebtEntry{})
+			if err := m.Entries[len(m.Entries)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSeedLegacyDebtsResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSeedLegacyDebtsResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSeedLegacyDebtsResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetNativeContractGuard) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetNativeContractGuard: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetNativeContractGuard: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authority", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authority = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Enabled", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Enabled = bool(v != 0)
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field AddWhitelist", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.AddWhitelist = append(m.AddWhitelist, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field RemoveWhitelist", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.RemoveWhitelist = append(m.RemoveWhitelist, string(dAtA[iNdEx:postIndex]))
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetNativeContractGuardResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetNativeContractGuardResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetNativeContractGuardResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetWarpTokenMetadata) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetWarpTokenMetadata: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetWarpTokenMetadata: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Authority", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Authority = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Metadata", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowTx
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthTx
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthTx
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Metadata.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipTx(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthTx
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *MsgSetWarpTokenMetadataResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowTx
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: MsgSetWarpTokenMetadataResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: MsgSetWarpTokenMetadataResponse: illegal tag %d (wire type %d)", fieldNum, wire)
 		}
 		switch fieldNum {
 		default:

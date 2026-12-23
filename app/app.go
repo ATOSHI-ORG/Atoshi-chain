@@ -645,6 +645,11 @@ func NewAtoshi(
 	// import cycle.
 	app.TokenomicsKeeper.SetTierDispatcher(app.BridgeAdapterKeeper)
 
+	// V2 governance control surfaces: x/tokenomics msgs drive the bridge-out
+	// quota, the ATOS/ATOX contract guard and warp denom metadata. Must be set
+	// before the module manager copies app.TokenomicsKeeper below.
+	app.TokenomicsKeeper.SetV2Controllers(app.BridgeAdapterKeeper, app.EvmKeeper, app.BankKeeper)
+
 	// Register as a Hyperlane app so the mailbox can route verified receipts
 	// here. The router keys on the recipient address's type field, and this
 	// module id is what distinguishes our receipts from a warp transfer.
@@ -1240,7 +1245,15 @@ func (app *Atoshi) InitChainer(ctx sdk.Context, req *abci.RequestInitChain) (*ab
 		panic(err)
 	}
 
-	return app.mm.InitGenesis(ctx, app.appCodec, genesisState)
+	res, err := app.mm.InitGenesis(ctx, app.appCodec, genesisState)
+	if err != nil {
+		return nil, err
+	}
+	// Restore V2 protocol switches/quotas carried outside module genesis.
+	if err := app.initV2GuardFromAppState(ctx, genesisState); err != nil {
+		return nil, err
+	}
+	return res, nil
 }
 
 func (app *Atoshi) PreBlocker(ctx sdk.Context, _ *abci.RequestFinalizeBlock) (*sdk.ResponsePreBlock, error) {

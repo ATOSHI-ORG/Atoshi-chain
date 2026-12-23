@@ -40,6 +40,13 @@ func (app *Atoshi) ExportAppStateAndValidators(
 	if err != nil {
 		return servertypes.ExportedApp{}, err
 	}
+	// V2 protocol switches/quotas live in other modules' stores outside their
+	// genesis schemas; carry them in an app-level section. See v2guard_genesis.go.
+	v2Raw, err := json.Marshal(app.ExportV2GuardGenesis(ctx))
+	if err != nil {
+		return servertypes.ExportedApp{}, err
+	}
+	genState[V2GuardGenesisKey] = v2Raw
 	appState, err := json.MarshalIndent(genState, "", "  ")
 	if err != nil {
 		return servertypes.ExportedApp{}, err

@@ -12,6 +12,10 @@ func RegisterLegacyAminoCodec(cdc *codec.LegacyAmino) {
 	cdc.RegisterConcrete(&MsgUpdateParams{}, "atoshi/tokenomics/MsgUpdateParams", nil)
 	cdc.RegisterConcrete(&MsgSpendSlashPool{}, "atoshi/tokenomics/MsgSpendSlashPool", nil)
 	cdc.RegisterConcrete(&MsgForceJail{}, "atoshi/tokenomics/MsgForceJail", nil)
+	cdc.RegisterConcrete(&MsgSetBridgeOutQuota{}, "atoshi/tokenomics/MsgSetBridgeOutQuota", nil)
+	cdc.RegisterConcrete(&MsgSeedLegacyDebts{}, "atoshi/tokenomics/MsgSeedLegacyDebts", nil)
+	cdc.RegisterConcrete(&MsgSetNativeContractGuard{}, "atoshi/tokenomics/MsgSetNativeContractGuard", nil)
+	cdc.RegisterConcrete(&MsgSetWarpTokenMetadata{}, "atoshi/tokenomics/MsgSetWarpTokenMetadata", nil)
 }
 
 // RegisterInterfaces registers tokenomics Msg types so the SDK can decode and
@@ -22,6 +26,10 @@ func RegisterInterfaces(registry codectypes.InterfaceRegistry) {
 		&MsgUpdateParams{},
 		&MsgSpendSlashPool{},
 		&MsgForceJail{},
+		&MsgSetBridgeOutQuota{},
+		&MsgSeedLegacyDebts{},
+		&MsgSetNativeContractGuard{},
+		&MsgSetWarpTokenMetadata{},
 	)
 	msgservice.RegisterMsgServiceDesc(registry, &_Msg_serviceDesc)
 }
