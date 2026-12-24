@@ -10,6 +10,7 @@ import (
 	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
 	tokenomicstypes "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types"
+	validatorpolicytypes "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types"
 )
 
 func TestV21_2UpgradeHandler(t *testing.T) {
@@ -22,6 +23,15 @@ func TestV21_2UpgradeHandler(t *testing.T) {
 	require.False(t, app.EvmKeeper.IsNativeContractTransferRestricted(ctx))
 	require.False(t, app.StakingKeeper.IsSelfBondPowerEnabled(ctx))
 	require.False(t, app.BridgeAdapterKeeper.IsBridgeOutQuotaEnabled(ctx))
+	require.False(t, app.ValidatorPolicyKeeper.IsAdmissionEnabled(ctx))
+
+	vals, err := app.StakingKeeper.GetAllValidators(ctx)
+	require.NoError(t, err)
+	operators := make([]string, 0, len(vals))
+	for _, v := range vals {
+		operators = append(operators, v.OperatorAddress)
+	}
+	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
 
 	// Trigger the registered v21.2 upgrade handler directly via UpgradeKeeper.
 	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
@@ -32,6 +42,8 @@ func TestV21_2UpgradeHandler(t *testing.T) {
 	require.NotNil(t, app.AccountKeeper.GetModuleAccount(ctx, tokenomicstypes.SlashPoolName))
 	require.True(t, app.EvmKeeper.IsNativeContractTransferRestricted(ctx))
 	require.True(t, app.StakingKeeper.IsSelfBondPowerEnabled(ctx))
+	require.True(t, app.ValidatorPolicyKeeper.IsAdmissionEnabled(ctx))
+	require.True(t, app.StakingKeeper.IsSelfStakePolicyEnabled(ctx))
 
 	sp, err := app.StakingKeeper.GetParams(ctx)
 	require.NoError(t, err)

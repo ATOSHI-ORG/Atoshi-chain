@@ -7,10 +7,13 @@ import (
 	"context"
 	"fmt"
 
-	abci "github.com/cometbft/cometbft/abci/types"
 	"cosmossdk.io/core/appmodule"
+	abci "github.com/cometbft/cometbft/abci/types"
+
+	"encoding/json"
 
 	"github.com/cosmos/cosmos-sdk/codec"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 	"github.com/cosmos/cosmos-sdk/types/module"
 	"github.com/cosmos/cosmos-sdk/x/auth/exported"
 	"github.com/cosmos/cosmos-sdk/x/staking"
@@ -86,8 +89,27 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	}
 }
 
+// BeginBlock reloads the shared policy switch before transactions run, then
+// delegates to the SDK staking begin blocker.
+func (am AppModule) BeginBlock(ctx context.Context) error {
+	am.keeper.RefreshSelfStakePolicySwitch(ctx)
+	return am.AppModule.BeginBlock(ctx)
+}
+
 // EndBlock delegates to the wrapped Atoshi staking keeper so self-bond-only
 // consensus power ranking and validator-set updates run on every block.
 func (am AppModule) EndBlock(ctx context.Context) ([]abci.ValidatorUpdate, error) {
 	return am.keeper.EndBlocker(ctx)
+}
+
+// InitGenesis runs the SDK staking genesis, then checks the admission invariant
+// when the shared policy switch is on: every unjailed validator must be admitted,
+// and the admission count must not exceed max_validators.
+func (am AppModule) InitGenesis(ctx sdk.Context, cdc codec.JSONCodec, data json.RawMessage) []abci.ValidatorUpdate {
+	updates := am.AppModule.InitGenesis(ctx, cdc, data)
+	am.keeper.RefreshSelfStakePolicySwitch(ctx)
+	if err := am.keeper.ValidateAdmissionGenesis(ctx); err != nil {
+		panic(err)
+	}
+	return updates
 }

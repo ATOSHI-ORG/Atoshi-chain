@@ -24,6 +24,11 @@ type Keeper struct {
 	// minSelfDelegation is shared by pointer so that every copy of the keeper
 	// (precompiles hold one by value) sees the source set after construction.
 	minSelfDelegation *minSelfDelegationSource
+
+	// validatorAdmission is shared by pointer so the admission-list module can
+	// be wired after staking is constructed. Until then every validator is
+	// treated as admitted.
+	validatorAdmission *validatorAdmissionSource
 }
 
 // minSelfDelegationSource holds the chain-wide validator self-stake floor
@@ -57,11 +62,12 @@ func NewKeeper(
 	consensusAddressCodec addresscodec.Codec,
 ) *Keeper {
 	return &Keeper{
-		Keeper:            stakingkeeper.NewKeeper(cdc, storeService, ak, bk, authority, validatorAddressCodec, consensusAddressCodec),
-		cdc:               cdc,
-		storeService:      storeService,
-		ak:                ak,
-		bk:                bk,
-		minSelfDelegation: &minSelfDelegationSource{},
+		Keeper:             stakingkeeper.NewKeeper(cdc, storeService, ak, bk, authority, validatorAddressCodec, consensusAddressCodec),
+		cdc:                cdc,
+		storeService:       storeService,
+		ak:                 ak,
+		bk:                 bk,
+		minSelfDelegation:  &minSelfDelegationSource{},
+		validatorAdmission: &validatorAdmissionSource{},
 	}
 }

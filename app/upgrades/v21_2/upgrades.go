@@ -14,6 +14,7 @@ import (
 	stakingkeeper "github.com/atoshi-chain/atoshi/v20/x/staking/keeper"
 	tokenomicskeeper "github.com/atoshi-chain/atoshi/v20/x/tokenomics/keeper"
 	tokenomicstypes "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types"
+	validatorpolicykeeper "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/keeper"
 )
 
 // AccountKeeper is the minimal slice of x/auth used to materialize the
@@ -43,6 +44,7 @@ func CreateUpgradeHandler(
 	slashingKeeper slashingkeeper.Keeper,
 	bridgeAdapterKeeper bakeeper.Keeper,
 	tokenomicsKeeper tokenomicskeeper.Keeper,
+	policyKeeper validatorpolicykeeper.Keeper,
 ) upgradetypes.UpgradeHandler {
 	return func(c context.Context, _ upgradetypes.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		ctx := sdk.UnwrapSDKContext(c)
@@ -115,6 +117,24 @@ func CreateUpgradeHandler(
 			return newVM, fmt.Errorf("update tokenomics price_base: %w", err)
 		}
 		logger.Info("updated tokenomics price_base", "price_base", V2PriceBase.String())
+
+		// 7. Write the admission list, jail validators outside it, then turn on
+		// the shared policy switch. An empty list, a listed address with no
+		// validator, or a list longer than max_validators aborts the upgrade.
+		if err := policyKeeper.ApplyUpgradeAdmissions(ctx, ctx.ChainID()); err != nil {
+			return newVM, fmt.Errorf("apply validator admissions: %w", err)
+		}
+		if err := policyKeeper.SetAdmissionEnabled(ctx, true); err != nil {
+			return newVM, fmt.Errorf("enable admission policy: %w", err)
+		}
+		stakingKeeper.RefreshSelfStakePolicySwitch(ctx)
+		logger.Info("enabled validator admission policy")
+
+		// 8. Switch the active set in this block. Without this call the SDK
+		// EndBlock returns no updates until the next validator-set change.
+		if _, err := stakingKeeper.ApplyAndReturnValidatorSetUpdates(ctx); err != nil {
+			return newVM, fmt.Errorf("apply self-bond validator set: %w", err)
+		}
 
 		return newVM, nil
 	}

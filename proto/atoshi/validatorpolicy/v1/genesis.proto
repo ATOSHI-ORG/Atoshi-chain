@@ -1,0 +1,13 @@
+syntax = "proto3";
+package atoshi.validatorpolicy.v1;
+
+import "gogoproto/gogo.proto";
+import "atoshi/validatorpolicy/v1/validatorpolicy.proto";
+
+option go_package = "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types";
+
+// GenesisState defines the validatorpolicy module genesis state.
+message GenesisState {
+  Params params = 1 [(gogoproto.nullable) = false];
+  repeated Admission admissions = 2 [(gogoproto.nullable) = false];
+}

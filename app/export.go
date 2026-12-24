@@ -8,8 +8,10 @@ import (
 	"fmt"
 
 	tmproto "github.com/cometbft/cometbft/proto/tendermint/types"
+	cmttypes "github.com/cometbft/cometbft/types"
 
 	storetypes "cosmossdk.io/store/types"
+	"github.com/cosmos/cosmos-sdk/crypto/codec"
 	servertypes "github.com/cosmos/cosmos-sdk/server/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	slashingtypes "github.com/cosmos/cosmos-sdk/x/slashing/types"
@@ -52,7 +54,7 @@ func (app *Atoshi) ExportAppStateAndValidators(
 		return servertypes.ExportedApp{}, err
 	}
 
-	validators, err := staking.WriteValidators(ctx, app.StakingKeeper.Keeper)
+	validators, err := writeValidators(ctx, app)
 	if err != nil {
 		return servertypes.ExportedApp{}, err
 	}
@@ -263,4 +265,62 @@ func (app *Atoshi) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []
 	}
 
 	return nil
+}
+
+// writeValidators exports the last validator set. When self-bond consensus power
+// is enabled, power is C_i = floor(S_i / Q) and validators with zero self-bond
+// power are omitted, matching InitChain.
+func writeValidators(ctx sdk.Context, app *Atoshi) ([]cmttypes.GenesisValidator, error) {
+	if !app.StakingKeeper.IsSelfBondPowerEnabled(ctx) {
+		return staking.WriteValidators(ctx, app.StakingKeeper.Keeper)
+	}
+
+	var (
+		vals      []cmttypes.GenesisValidator
+		returnErr error
+	)
+	err := app.StakingKeeper.IterateLastValidators(ctx, func(_ int64, validator stakingtypes.ValidatorI) (stop bool) {
+		addr, err := app.StakingKeeper.ValidatorAddressCodec().StringToBytes(validator.GetOperator())
+		if err != nil {
+			returnErr = err
+			return true
+		}
+		full, err := app.StakingKeeper.GetValidator(ctx, addr)
+		if err != nil {
+			returnErr = err
+			return true
+		}
+		power, err := app.StakingKeeper.SelfBondConsensusPower(ctx, full)
+		if err != nil {
+			returnErr = err
+			return true
+		}
+		if power == 0 {
+			return false
+		}
+		pk, err := validator.ConsPubKey()
+		if err != nil {
+			returnErr = err
+			return true
+		}
+		cmtPk, err := codec.ToCmtPubKeyInterface(pk)
+		if err != nil {
+			returnErr = err
+			return true
+		}
+		vals = append(vals, cmttypes.GenesisValidator{
+			Address: sdk.ConsAddress(cmtPk.Address()).Bytes(),
+			PubKey:  cmtPk,
+			Power:   power,
+			Name:    validator.GetMoniker(),
+		})
+		return false
+	})
+	if returnErr != nil {
+		return nil, returnErr
+	}
+	if err != nil {
+		return nil, err
+	}
+	return vals, nil
 }

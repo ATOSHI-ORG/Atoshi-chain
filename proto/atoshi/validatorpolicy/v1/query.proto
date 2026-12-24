@@ -1,0 +1,54 @@
+syntax = "proto3";
+package atoshi.validatorpolicy.v1;
+
+import "google/api/annotations.proto";
+import "gogoproto/gogo.proto";
+import "atoshi/validatorpolicy/v1/validatorpolicy.proto";
+
+option go_package = "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types";
+
+// Query defines the validatorpolicy gRPC querier service.
+service Query {
+  rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
+    option (google.api.http).get = "/atoshi/validatorpolicy/v1/params";
+  }
+
+  rpc Admissions(QueryAdmissionsRequest) returns (QueryAdmissionsResponse) {
+    option (google.api.http).get = "/atoshi/validatorpolicy/v1/admissions";
+  }
+
+  rpc ValidatorPowers(QueryValidatorPowersRequest) returns (QueryValidatorPowersResponse) {
+    option (google.api.http).get = "/atoshi/validatorpolicy/v1/validator_powers";
+  }
+}
+
+message QueryParamsRequest {}
+
+message QueryParamsResponse {
+  Params params = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryAdmissionsRequest {}
+
+message QueryAdmissionsResponse {
+  repeated Admission admissions = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryValidatorPowersRequest {}
+
+message ValidatorPower {
+  string operator = 1;
+  bool admitted = 2;
+  string status = 3;
+  bool jailed = 4;
+  string self_stake = 5;
+  string delegated_stake = 6;
+  string total_stake = 7;
+  int64 self_bond_power = 8;
+  string self_stake_share = 9;
+  bool exceeds_twenty_percent = 10;
+}
+
+message QueryValidatorPowersResponse {
+  repeated ValidatorPower validators = 1 [(gogoproto.nullable) = false];
+}

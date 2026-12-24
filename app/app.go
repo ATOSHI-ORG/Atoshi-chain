@@ -161,12 +161,15 @@ import (
 	oracletypes "github.com/atoshi-chain/atoshi/v20/x/oracle/types"
 	"github.com/atoshi-chain/atoshi/v20/x/staking"
 	stakingkeeper "github.com/atoshi-chain/atoshi/v20/x/staking/keeper"
+	"github.com/atoshi-chain/atoshi/v20/x/validatorpolicy"
+	validatorpolicykeeper "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/keeper"
+	validatorpolicytypes "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types"
+	"github.com/atoshi-chain/atoshi/v20/x/warpguard"
 	hlcore "github.com/bcp-innovations/hyperlane-cosmos/x/core"
 	hlcorekeeper "github.com/bcp-innovations/hyperlane-cosmos/x/core/keeper"
 	hlcoretypes "github.com/bcp-innovations/hyperlane-cosmos/x/core/types"
 	hlwarpkeeper "github.com/bcp-innovations/hyperlane-cosmos/x/warp/keeper"
 	hlwarptypes "github.com/bcp-innovations/hyperlane-cosmos/x/warp/types"
-	"github.com/atoshi-chain/atoshi/v20/x/warpguard"
 
 	atox "github.com/atoshi-chain/atoshi/v20/x/atox"
 	atoxkeeper "github.com/atoshi-chain/atoshi/v20/x/atox/keeper"
@@ -289,6 +292,7 @@ type Atoshi struct {
 	BankKeeper            bankkeeper.Keeper
 	CapabilityKeeper      *capabilitykeeper.Keeper
 	StakingKeeper         stakingkeeper.Keeper
+	ValidatorPolicyKeeper validatorpolicykeeper.Keeper
 	SlashingKeeper        slashingkeeper.Keeper
 	DistrKeeper           distrkeeper.Keeper
 	GovKeeper             govkeeper.Keeper
@@ -499,6 +503,22 @@ func NewAtoshi(
 		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32ValidatorAddrPrefix()),
 		authcodec.NewBech32Codec(sdk.GetConfig().GetBech32ConsensusAddrPrefix()),
 	)
+	app.ValidatorPolicyKeeper = validatorpolicykeeper.NewKeeper(
+		keys[validatorpolicytypes.StoreKey],
+		appCodec,
+		authtypes.NewModuleAddress(govtypes.ModuleName),
+	)
+	app.ValidatorPolicyKeeper.SetStakingKeeper(stakingKeeper, stakingKeeper)
+	stakingKeeper.SetPolicySource(
+		app.ValidatorPolicyKeeper.IsAdmissionEnabled,
+		app.ValidatorPolicyKeeper.SetAdmissionEnabled,
+		func(ctx context.Context, valAddr sdk.ValAddress) (bool, error) {
+			return app.ValidatorPolicyKeeper.IsAdmitted(ctx, valAddr), nil
+		},
+		func(ctx context.Context) (int, error) {
+			return app.ValidatorPolicyKeeper.AdmissionCount(ctx), nil
+		},
+	)
 	app.DistrKeeper = distrkeeper.NewKeeper(
 		appCodec,
 		runtime.NewKVStoreService(keys[distrtypes.StoreKey]),
@@ -550,7 +570,7 @@ func NewAtoshi(
 	}
 	govKeeper := govkeeper.NewKeeper(
 		appCodec, runtime.NewKVStoreService(keys[govtypes.StoreKey]), app.AccountKeeper, app.BankKeeper,
-		stakingKeeper, app.DistrKeeper, app.MsgServiceRouter(), govConfig, authAddr,
+		newGovSelfStakeKeeper(*stakingKeeper), app.DistrKeeper, app.MsgServiceRouter(), govConfig, authAddr,
 	)
 
 	// Evmos Keeper
@@ -894,7 +914,11 @@ func NewAtoshi(
 		capability.NewAppModule(appCodec, *app.CapabilityKeeper, false),
 		gov.NewAppModule(appCodec, &app.GovKeeper, app.AccountKeeper, app.BankKeeper, app.GetSubspace(govtypes.ModuleName)),
 		slashing.NewAppModule(appCodec, app.SlashingKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.GetSubspace(slashingtypes.ModuleName), app.interfaceRegistry),
-		distr.NewAppModule(appCodec, app.DistrKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.GetSubspace(distrtypes.ModuleName)),
+		newDistrSelfStakeModule(
+			distr.NewAppModule(appCodec, app.DistrKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.GetSubspace(distrtypes.ModuleName)),
+			app.DistrKeeper,
+			app.StakingKeeper,
+		),
 		staking.NewAppModule(appCodec, &app.StakingKeeper, app.AccountKeeper, app.BankKeeper, app.GetSubspace(stakingtypes.ModuleName)),
 		upgrade.NewAppModule(&app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),
 		evidence.NewAppModule(app.EvidenceKeeper),
@@ -934,6 +958,7 @@ func NewAtoshi(
 		),
 		bridgeadapter.NewAppModule(app.BridgeAdapterKeeper),
 		energy.NewAppModule(app.EnergyKeeper),
+		validatorpolicy.NewAppModule(app.ValidatorPolicyKeeper),
 	)
 
 	// BasicModuleManager defines the module BasicManager which is in charge of setting up basic,
@@ -1010,6 +1035,7 @@ func NewAtoshi(
 		authtypes.ModuleName,
 		banktypes.ModuleName,
 		distrtypes.ModuleName,
+		validatorpolicytypes.ModuleName,
 		stakingtypes.ModuleName,
 		slashingtypes.ModuleName,
 		govtypes.ModuleName,
@@ -1729,6 +1755,7 @@ func (app *Atoshi) setupUpgradeHandlers() {
 			app.SlashingKeeper,
 			app.BridgeAdapterKeeper,
 			app.TokenomicsKeeper,
+			app.ValidatorPolicyKeeper,
 		),
 	)
 
@@ -1749,7 +1776,7 @@ func (app *Atoshi) setupUpgradeHandlers() {
 	switch upgradeInfo.Name {
 	case v21_2.UpgradeName:
 		storeUpgrades = &storetypes.StoreUpgrades{
-			Added: []string{hlwarptypes.ModuleName},
+			Added: []string{hlwarptypes.ModuleName, validatorpolicytypes.StoreKey},
 		}
 	default:
 		// no-op

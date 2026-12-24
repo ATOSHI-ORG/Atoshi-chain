@@ -1,0 +1,17 @@
+syntax = "proto3";
+package atoshi.validatorpolicy.v1;
+
+import "gogoproto/gogo.proto";
+
+option go_package = "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types";
+
+// Params holds the shared policy switch. It is not a governance parameter.
+message Params {
+  bool admission_enabled = 1;
+}
+
+// Admission records one approved validator operator.
+message Admission {
+  string operator = 1;
+  int64 approved_height = 2;
+}

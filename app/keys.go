@@ -8,6 +8,13 @@ import (
 	evidencetypes "cosmossdk.io/x/evidence/types"
 	"cosmossdk.io/x/feegrant"
 	upgradetypes "cosmossdk.io/x/upgrade/types"
+	epochstypes "github.com/atoshi-chain/atoshi/v20/x/epochs/types"
+	erc20types "github.com/atoshi-chain/atoshi/v20/x/erc20/types"
+	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
+	feemarkettypes "github.com/atoshi-chain/atoshi/v20/x/feemarket/types"
+	inflationtypes "github.com/atoshi-chain/atoshi/v20/x/inflation/v1/types"
+	hlcoretypes "github.com/bcp-innovations/hyperlane-cosmos/x/core/types"
+	hlwarptypes "github.com/bcp-innovations/hyperlane-cosmos/x/warp/types"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	authzkeeper "github.com/cosmos/cosmos-sdk/x/authz/keeper"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
@@ -22,19 +29,13 @@ import (
 	icahosttypes "github.com/cosmos/ibc-go/v8/modules/apps/27-interchain-accounts/host/types"
 	ibctransfertypes "github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
 	ibcexported "github.com/cosmos/ibc-go/v8/modules/core/exported"
-	epochstypes "github.com/atoshi-chain/atoshi/v20/x/epochs/types"
-	erc20types "github.com/atoshi-chain/atoshi/v20/x/erc20/types"
-	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
-	feemarkettypes "github.com/atoshi-chain/atoshi/v20/x/feemarket/types"
-	inflationtypes "github.com/atoshi-chain/atoshi/v20/x/inflation/v1/types"
-	hlcoretypes "github.com/bcp-innovations/hyperlane-cosmos/x/core/types"
-	hlwarptypes "github.com/bcp-innovations/hyperlane-cosmos/x/warp/types"
 
 	atoxtypes "github.com/atoshi-chain/atoshi/v20/x/atox/types"
 	batypes "github.com/atoshi-chain/atoshi/v20/x/bridgeadapter/types"
 	energytypes "github.com/atoshi-chain/atoshi/v20/x/energy/types"
 	oracletypes "github.com/atoshi-chain/atoshi/v20/x/oracle/types"
 	tokenomicstypes "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types"
+	validatorpolicytypes "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types"
 	vestingtypes "github.com/atoshi-chain/atoshi/v20/x/vesting/types"
 )
 
@@ -72,6 +73,7 @@ func StoreKeys() (
 		hlcoretypes.ModuleName,
 		hlwarptypes.ModuleName,
 		batypes.StoreKey,
+		validatorpolicytypes.StoreKey,
 	}
 
 	keys := storetypes.NewKVStoreKeys(storeKeys...)
