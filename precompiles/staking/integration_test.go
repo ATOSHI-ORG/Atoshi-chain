@@ -1829,7 +1829,10 @@ var _ = Describe("Calling staking precompile directly", func() {
 			logCheckArgs := passCheck.
 				WithExpEvents(staking.EventTypeRedelegate)
 
-			txArgs.GasLimit = 500_000
+			// Reading the shared policy switch adds a store lookup to each
+			// redelegation. The previous 500,000 limit matched the baseline
+			// cost exactly and now fails even though the transaction succeeds.
+			txArgs.GasLimit = 600_000
 			for _, args := range redelegationsArgs {
 				_, _, err := s.factory.CallContractAndCheckLogs(
 					delegator.Priv,

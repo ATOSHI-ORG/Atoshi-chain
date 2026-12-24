@@ -89,13 +89,6 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	}
 }
 
-// BeginBlock loads the shared policy switch for this height, then delegates to
-// the SDK staking begin blocker.
-func (am AppModule) BeginBlock(ctx context.Context) error {
-	am.keeper.PrimeSelfStakePolicySwitch(ctx)
-	return am.AppModule.BeginBlock(ctx)
-}
-
 // EndBlock delegates to the wrapped Atoshi staking keeper so self-bond-only
 // consensus power ranking and validator-set updates run on every block.
 func (am AppModule) EndBlock(ctx context.Context) ([]abci.ValidatorUpdate, error) {

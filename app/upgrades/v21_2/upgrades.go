@@ -127,7 +127,6 @@ func CreateUpgradeHandler(
 		if err := policyKeeper.SetAdmissionEnabled(ctx, true); err != nil {
 			return newVM, fmt.Errorf("enable admission policy: %w", err)
 		}
-		stakingKeeper.PrimeSelfStakePolicySwitch(ctx)
 		logger.Info("enabled validator admission policy")
 
 		// Do not call ApplyAndReturnValidatorSetUpdates here. That call records

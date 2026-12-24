@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 
 	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
@@ -38,14 +37,6 @@ type validatorAdmissionSource struct {
 	setEnabled     func(ctx context.Context, enabled bool) error
 	isAdmitted     func(ctx context.Context, valAddr sdk.ValAddress) (bool, error)
 	admissionCount func(ctx context.Context) (int, error)
-
-	// The switch cache is valid for one block height only. A query at an older
-	// height reads that height's store and cannot replace the cached value
-	// used by the block currently being executed.
-	mu          sync.Mutex
-	cacheReady  bool
-	cacheHeight int64
-	cacheOn     bool
 }
 
 // SetPolicySource wires the admission module's shared switch and admission query.
@@ -75,26 +66,9 @@ func (k *Keeper) SetValidatorAdmissionChecker(fn func(ctx context.Context, valAd
 }
 
 // IsSelfStakePolicyEnabled reports whether governance voting power, the 20%
-// self-stake cap, and admission checks are active.
+// self-stake cap, and admission checks are active. Every call reads the store
+// of ctx, so gas does not depend on a process-local cache.
 func (k Keeper) IsSelfStakePolicyEnabled(ctx context.Context) bool {
-	height := sdk.UnwrapSDKContext(ctx).BlockHeight()
-	if enabled, ok := k.cachedSelfStakePolicySwitch(height); ok {
-		return enabled
-	}
-	enabled := k.readSelfStakePolicyEnabled(ctx)
-	k.storeSelfStakePolicySwitch(height, enabled)
-	return enabled
-}
-
-// PrimeSelfStakePolicySwitch loads the switch for the current block height.
-// BeginBlock calls this before transactions so message handling does not pay
-// an extra store read while the switch is off.
-func (k Keeper) PrimeSelfStakePolicySwitch(ctx context.Context) {
-	height := sdk.UnwrapSDKContext(ctx).BlockHeight()
-	k.storeSelfStakePolicySwitch(height, k.readSelfStakePolicyEnabled(ctx))
-}
-
-func (k Keeper) readSelfStakePolicyEnabled(ctx context.Context) bool {
 	if k.validatorAdmission != nil && k.validatorAdmission.isEnabled != nil {
 		return k.validatorAdmission.isEnabled(ctx)
 	}
@@ -109,54 +83,17 @@ func (k Keeper) readSelfStakePolicyEnabled(ctx context.Context) bool {
 	return len(bz) > 0 && bz[0] == 1
 }
 
-func (k Keeper) cachedSelfStakePolicySwitch(height int64) (bool, bool) {
-	src := k.validatorAdmission
-	if src == nil {
-		return false, false
-	}
-	src.mu.Lock()
-	defer src.mu.Unlock()
-	if src.cacheReady && src.cacheHeight == height {
-		return src.cacheOn, true
-	}
-	return false, false
-}
-
-func (k Keeper) storeSelfStakePolicySwitch(height int64, enabled bool) {
-	src := k.validatorAdmission
-	if src == nil {
-		return
-	}
-	src.mu.Lock()
-	defer src.mu.Unlock()
-	if src.cacheReady && height < src.cacheHeight {
-		return
-	}
-	src.cacheHeight = height
-	src.cacheOn = enabled
-	src.cacheReady = true
-}
-
 // SetSelfStakePolicyEnabled turns the shared policy switch on.
 // The admission module rejects turning it off.
 func (k Keeper) SetSelfStakePolicyEnabled(ctx context.Context, enabled bool) error {
 	if k.validatorAdmission != nil && k.validatorAdmission.setEnabled != nil {
-		if err := k.validatorAdmission.setEnabled(ctx, enabled); err != nil {
-			return err
-		}
-		k.storeSelfStakePolicySwitch(sdk.UnwrapSDKContext(ctx).BlockHeight(), enabled)
-		return nil
+		return k.validatorAdmission.setEnabled(ctx, enabled)
 	}
 	store := k.storeService.OpenKVStore(ctx)
 	if enabled {
-		if err := store.Set(keySelfStakePolicyEnabled, selfStakePolicyFlagTrue); err != nil {
-			return err
-		}
-	} else if err := store.Delete(keySelfStakePolicyEnabled); err != nil {
-		return err
+		return store.Set(keySelfStakePolicyEnabled, selfStakePolicyFlagTrue)
 	}
-	k.storeSelfStakePolicySwitch(sdk.UnwrapSDKContext(ctx).BlockHeight(), enabled)
-	return nil
+	return store.Delete(keySelfStakePolicyEnabled)
 }
 
 // ValidateAdmissionGenesis enforces the admission invariant at genesis.
