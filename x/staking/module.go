@@ -89,10 +89,10 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	}
 }
 
-// BeginBlock reloads the shared policy switch before transactions run, then
-// delegates to the SDK staking begin blocker.
+// BeginBlock loads the shared policy switch for this height, then delegates to
+// the SDK staking begin blocker.
 func (am AppModule) BeginBlock(ctx context.Context) error {
-	am.keeper.RefreshSelfStakePolicySwitch(ctx)
+	am.keeper.PrimeSelfStakePolicySwitch(ctx)
 	return am.AppModule.BeginBlock(ctx)
 }
 
@@ -107,7 +107,6 @@ func (am AppModule) EndBlock(ctx context.Context) ([]abci.ValidatorUpdate, error
 // and the admission count must not exceed max_validators.
 func (am AppModule) InitGenesis(ctx sdk.Context, cdc codec.JSONCodec, data json.RawMessage) []abci.ValidatorUpdate {
 	updates := am.AppModule.InitGenesis(ctx, cdc, data)
-	am.keeper.RefreshSelfStakePolicySwitch(ctx)
 	if err := am.keeper.ValidateAdmissionGenesis(ctx); err != nil {
 		panic(err)
 	}

@@ -143,6 +143,9 @@ func TestJoint_ExportImportAndFirstBlock(t *testing.T) {
 	createJointValidator(t, nw, kr.GetAccAddr(0), atosAmt(2))
 	upgradeWithCurrentValidators(t, nw)
 	ctx := nw.GetContext()
+	updates, err := nw.App.StakingKeeper.EndBlocker(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, updates)
 	if writer, ok := ctx.MultiStore().(interface{ Write() }); ok {
 		writer.Write()
 	}
@@ -178,6 +181,84 @@ func TestJoint_ExportImportAndFirstBlock(t *testing.T) {
 		require.NoError(t, err, "zeroHeight=%v", zeroHeight)
 		require.True(t, restarted.ValidatorPolicyKeeper.IsAdmissionEnabled(restarted.NewContextLegacy(true, cmtproto.Header{Height: 2})))
 	}
+}
+
+func TestJoint_UpgradeBlockPublishesSelfBondPower(t *testing.T) {
+	kr := testkeyring.New(3)
+	nw := network.NewUnitTestNetwork(network.WithPreFundedAccounts(kr.GetAllAccAddrs()...))
+	disableFloor(t, nw)
+	fund(t, nw, kr, 3, 10_000)
+
+	vals, err := nw.App.StakingKeeper.GetAllValidators(nw.GetContext())
+	require.NoError(t, err)
+	require.NotEmpty(t, vals)
+	bonded := vals[0]
+
+	_, err = stakingkeeper.NewMsgServerImpl(&nw.App.StakingKeeper).Delegate(nw.GetContext(), &stakingtypes.MsgDelegate{
+		DelegatorAddress: kr.GetAccAddr(1).String(),
+		ValidatorAddress: bonded.OperatorAddress,
+		Amount:           sdk.NewCoin(nw.GetBaseDenom(), atosAmt(100)),
+	})
+	require.NoError(t, err)
+
+	outsider := createJointValidator(t, nw, kr.GetAccAddr(2), atosAmt(100))
+	require.NoError(t, nw.NextBlock())
+
+	ctx := nw.GetContext()
+	bondedAddr, err := sdk.ValAddressFromBech32(bonded.OperatorAddress)
+	require.NoError(t, err)
+	validator, err := nw.App.StakingKeeper.GetValidator(ctx, bondedAddr)
+	require.NoError(t, err)
+	selfPower, err := nw.App.StakingKeeper.SelfBondConsensusPower(ctx, validator)
+	require.NoError(t, err)
+	totalPower := sdk.TokensToConsensusPower(validator.Tokens, nw.App.StakingKeeper.PowerReduction(ctx))
+	require.Greater(t, totalPower, selfPower)
+
+	upgradeWithCurrentValidatorsExcept(t, nw, outsider)
+	ctx = nw.GetContext()
+	updates, err := nw.App.StakingKeeper.EndBlocker(ctx)
+	require.NoError(t, err)
+	require.NotEmpty(t, updates)
+
+	validator, err = nw.App.StakingKeeper.GetValidator(ctx, bondedAddr)
+	require.NoError(t, err)
+	selfPower, err = nw.App.StakingKeeper.SelfBondConsensusPower(ctx, validator)
+	require.NoError(t, err)
+
+	foundSelfBond := false
+	foundRemoval := false
+	for _, update := range updates {
+		if update.Power == selfPower {
+			foundSelfBond = true
+		}
+		if update.Power == 0 {
+			foundRemoval = true
+		}
+		require.NotEqual(t, totalPower, update.Power)
+	}
+	require.True(t, foundSelfBond)
+	require.True(t, foundRemoval)
+
+	lastPower, err := nw.App.StakingKeeper.GetLastValidatorPower(ctx, bondedAddr)
+	require.NoError(t, err)
+	require.Equal(t, selfPower, lastPower)
+}
+
+func upgradeWithCurrentValidatorsExcept(t *testing.T, nw *network.UnitTestNetwork, excluded sdk.ValAddress) {
+	t.Helper()
+	ctx := nw.GetContext()
+	vals, err := nw.App.StakingKeeper.GetAllValidators(ctx)
+	require.NoError(t, err)
+	operators := make([]string, 0, len(vals))
+	for _, v := range vals {
+		if v.OperatorAddress != excluded.String() {
+			operators = append(operators, v.OperatorAddress)
+		}
+	}
+	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
+	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
+	require.NoError(t, nw.App.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 }
 
 func TestJoint_JailedListedValidatorDoesNotAbortUpgrade(t *testing.T) {

@@ -127,15 +127,13 @@ func CreateUpgradeHandler(
 		if err := policyKeeper.SetAdmissionEnabled(ctx, true); err != nil {
 			return newVM, fmt.Errorf("enable admission policy: %w", err)
 		}
-		stakingKeeper.RefreshSelfStakePolicySwitch(ctx)
+		stakingKeeper.PrimeSelfStakePolicySwitch(ctx)
 		logger.Info("enabled validator admission policy")
 
-		// 8. Switch the active set in this block. Without this call the SDK
-		// EndBlock returns no updates until the next validator-set change.
-		if _, err := stakingKeeper.ApplyAndReturnValidatorSetUpdates(ctx); err != nil {
-			return newVM, fmt.Errorf("apply self-bond validator set: %w", err)
-		}
-
+		// Do not call ApplyAndReturnValidatorSetUpdates here. That call records
+		// the new powers as already applied, so the staking EndBlock of this
+		// upgrade block would return no updates and CometBFT would keep the
+		// previous total-stake powers.
 		return newVM, nil
 	}
 }
