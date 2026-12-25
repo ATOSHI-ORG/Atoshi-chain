@@ -115,9 +115,13 @@ func (k msgServer) BeginRedelegate(goCtx context.Context, msg *types.MsgBeginRed
 	return k.MsgServer.BeginRedelegate(goCtx, msg)
 }
 
-// CancelUnbondingDelegation applies the self-stake cap when the delegator is
-// the validator's operator, then relays to the SDK.
+// CancelUnbondingDelegation rejects unadmitted validators and applies the
+// self-stake cap when the delegator is the validator's operator, then relays
+// to the SDK.
 func (k msgServer) CancelUnbondingDelegation(goCtx context.Context, msg *types.MsgCancelUnbondingDelegation) (*types.MsgCancelUnbondingDelegationResponse, error) {
+	if err := k.requireAdmittedValidator(goCtx, msg.ValidatorAddress); err != nil {
+		return nil, err
+	}
 	if err := k.checkSelfStakeIncrease(goCtx, msg.DelegatorAddress, msg.ValidatorAddress, msg.Amount.Amount); err != nil {
 		return nil, err
 	}

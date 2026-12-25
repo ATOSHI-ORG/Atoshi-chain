@@ -246,3 +246,50 @@ func TestSelfStakeCap_RedelegateAndCancelUnbonding(t *testing.T) {
 	})
 	require.Error(t, err)
 }
+
+func TestAdmission_CancelUnbondingRejectedForRevokedValidator(t *testing.T) {
+	kr := testkeyring.New(3)
+	nw := network.NewUnitTestNetwork(network.WithPreFundedAccounts(kr.GetAllAccAddrs()...))
+	ctx := nw.GetContext()
+	app := nw.App
+	denom := nw.GetBaseDenom()
+	disableSelfStakeFloor(t, nw)
+
+	for i := 0; i < 3; i++ {
+		require.NoError(t, nw.FundAccount(kr.GetAccAddr(i), sdk.NewCoins(sdk.NewCoin(denom, atos(10_000)))))
+	}
+
+	val0 := createTestValidator(t, nw, ctx, kr.GetAccAddr(0), atos(100))
+	val1 := createTestValidator(t, nw, ctx, kr.GetAccAddr(1), atos(100))
+	jailGenesisValidators(t, nw, val0, val1)
+	bondNewValidators(t, nw)
+	admitAllValidators(t, nw)
+	require.NoError(t, app.StakingKeeper.SetSelfStakePolicyEnabled(ctx, true))
+
+	msgServer := keeper.NewMsgServerImpl(&app.StakingKeeper)
+
+	// Regular user delegates to val0, then starts unbonding.
+	_, err := msgServer.Delegate(ctx, &stakingtypes.MsgDelegate{
+		DelegatorAddress: kr.GetAccAddr(2).String(),
+		ValidatorAddress: val0.String(),
+		Amount:           sdk.NewCoin(denom, atos(50)),
+	})
+	require.NoError(t, err)
+	_, err = msgServer.Undelegate(ctx, &stakingtypes.MsgUndelegate{
+		DelegatorAddress: kr.GetAccAddr(2).String(),
+		ValidatorAddress: val0.String(),
+		Amount:           sdk.NewCoin(denom, atos(20)),
+	})
+	require.NoError(t, err)
+
+	// Revoke val0's admission; CancelUnbondingDelegation back onto val0 must now fail.
+	app.ValidatorPolicyKeeper.RemoveAdmission(ctx, val0)
+	_, err = msgServer.CancelUnbondingDelegation(ctx, &stakingtypes.MsgCancelUnbondingDelegation{
+		DelegatorAddress: kr.GetAccAddr(2).String(),
+		ValidatorAddress: val0.String(),
+		Amount:           sdk.NewCoin(denom, atos(20)),
+		CreationHeight:   ctx.BlockHeight(),
+	})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "not admitted")
+}
