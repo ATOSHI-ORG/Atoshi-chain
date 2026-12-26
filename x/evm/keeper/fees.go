@@ -24,8 +24,12 @@ func CheckSenderBalance(
 	balance sdkmath.Int,
 	txData types.TxData,
 ) error {
-	cost := txData.Cost()
+	return CheckSenderBalanceForCost(balance, txData.Cost())
+}
 
+// CheckSenderBalanceForCost is CheckSenderBalance for a cost that was already
+// worked out, e.g. because energy pays part of the gas.
+func CheckSenderBalanceForCost(balance sdkmath.Int, cost *big.Int) error {
 	if cost.Sign() < 0 {
 		return errorsmod.Wrapf(
 			errortypes.ErrInvalidCoins,

@@ -3,6 +3,8 @@
 package evm
 
 import (
+	"math/big"
+
 	errorsmod "cosmossdk.io/errors"
 	sdkmath "cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -25,6 +27,16 @@ func VerifyAccountBalance(
 	from common.Address,
 	txData evmtypes.TxData,
 ) error {
+	return verifyAccountBalance(ctx, accountKeeper, account, from, txData.Cost())
+}
+
+func verifyAccountBalance(
+	ctx sdk.Context,
+	accountKeeper evmtypes.AccountKeeper,
+	account *statedb.Account,
+	from common.Address,
+	cost *big.Int,
+) error {
 	// Only EOA are allowed to send transactions.
 	if account != nil && account.IsContract() {
 		return errorsmod.Wrapf(
@@ -39,7 +51,7 @@ func VerifyAccountBalance(
 		account = statedb.NewEmptyAccount()
 	}
 
-	if err := keeper.CheckSenderBalance(sdkmath.NewIntFromBigInt(account.Balance), txData); err != nil {
+	if err := keeper.CheckSenderBalanceForCost(sdkmath.NewIntFromBigInt(account.Balance), cost); err != nil {
 		return errorsmod.Wrap(err, "failed to check sender balance")
 	}
 

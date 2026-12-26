@@ -68,3 +68,9 @@ func AddressStoragePrefix(address common.Address) []byte {
 func StateKey(address common.Address, key []byte) []byte {
 	return append(AddressStoragePrefix(address), key...)
 }
+
+type contextKey string
+
+// ContextKeyEnergyGas holds the gas (uint64) of the current tx that energy paid
+// for. It is set by the AnteHandler and read when unused gas is refunded.
+const ContextKeyEnergyGas = contextKey("energy_gas")

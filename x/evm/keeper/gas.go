@@ -31,6 +31,16 @@ func (k *Keeper) GetEthIntrinsicGas(ctx sdk.Context, msg core.Message, cfg *para
 // returned by the EVM execution, thus ignoring the previous intrinsic gas consumed during in the
 // AnteHandler.
 func (k *Keeper) RefundGas(ctx sdk.Context, msg core.Message, leftoverGas uint64, denom string) error {
+	// Energy pays for gas first, so of the unused gas only the part that was
+	// paid in ATOS comes back in ATOS. The energy PostHandler returns the rest.
+	if energyGas, ok := ctx.Value(types.ContextKeyEnergyGas).(uint64); ok {
+		paidGas := uint64(0)
+		if msg.Gas() > energyGas {
+			paidGas = msg.Gas() - energyGas
+		}
+		leftoverGas = min(leftoverGas, paidGas)
+	}
+
 	// Return EVM tokens for remaining gas, exchanged at the original rate.
 	remaining := new(big.Int).Mul(new(big.Int).SetUint64(leftoverGas), msg.GasPrice())
 

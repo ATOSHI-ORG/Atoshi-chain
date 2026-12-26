@@ -1,9 +1,11 @@
 package ante
 
 import (
+	storetypes "cosmossdk.io/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/atoshi-chain/atoshi/v20/x/energy/keeper"
+	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
 )
 
 // EnergyRefundDecorator runs as a PostHandler. It returns the
@@ -111,6 +113,12 @@ func (d EnergyRefundDecorator) PostHandle(
 	}
 	// Audit Question 1: pass the ConsumeResult so RefundEnergy can apply
 	// LIFO order (refill delegated-in pool first, then own bucket).
-	d.energyKeeper.RefundEnergy(ctx, signer, refund, reserved)
+	refundCtx := ctx
+	if ctx.Value(evmtypes.ContextKeyEnergyGas) != nil {
+		// The gas used by an Ethereum tx is exactly what the EVM reported;
+		// store access here must not be added to it.
+		refundCtx = ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+	}
+	d.energyKeeper.RefundEnergy(refundCtx, signer, refund, reserved)
 	return next(ctx, tx, simulate, success)
 }

@@ -34,6 +34,8 @@ type MonoDecorator struct {
 	distributionKeeper anteutils.DistributionKeeper
 	stakingKeeper      anteutils.StakingKeeper
 	maxGasWanted       uint64
+	// energyKeeper is optional: nil means energy never pays for EVM gas.
+	energyKeeper EnergyKeeper
 }
 
 type DecoratorUtils struct {
@@ -69,6 +71,12 @@ func NewMonoDecorator(
 		stakingKeeper:      stakingKeeper,
 		maxGasWanted:       maxGasWanted,
 	}
+}
+
+// WithEnergyKeeper returns a copy that lets energy pay for ERC-20 transfers.
+func (md MonoDecorator) WithEnergyKeeper(ek EnergyKeeper) MonoDecorator {
+	md.energyKeeper = ek
+	return md
 }
 
 // NewMonoDecoratorUtils returns a new DecoratorUtils instance.
@@ -218,17 +226,24 @@ func (md MonoDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 		from := ethMsg.GetFrom()
 		fromAddr := common.BytesToAddress(from)
 
+		// Energy pays first; the rest of the gas is paid in ATOS below.
+		var shortfallGas uint64
+		ctx, shortfallGas, err = ConsumeEnergy(ctx, md.energyKeeper, from, txData)
+		if err != nil {
+			return ctx, err
+		}
+
 		// 6. account balance verification
 		// We get the account with the balance from the EVM keeper because it is
 		// using a wrapper of the bank keeper as a dependency to scale all
 		// balances to 18 decimals.
 		account := md.evmKeeper.GetAccount(ctx, fromAddr)
-		if err := VerifyAccountBalance(
+		if err := verifyAccountBalance(
 			ctx,
 			md.accountKeeper,
 			account,
 			fromAddr,
-			txData,
+			atosCost(txData, shortfallGas),
 		); err != nil {
 			return ctx, err
 		}
@@ -291,7 +306,7 @@ func (md MonoDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 			&ConsumeGasKeepers{
 				Evm: md.evmKeeper,
 			},
-			msgFees,
+			shortfallFees(msgFees, gas, shortfallGas),
 			from,
 		)
 		if err != nil {
@@ -311,7 +326,7 @@ func (md MonoDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 			decUtils.MinPriority,
 			decUtils.BaseFee,
 		)
-		decUtils.MinPriority = minPriority
+		decUtils.MinPriority = shortfallPriority(minPriority, gas, shortfallGas)
 
 		// Update the fee to be paid for the tx adding the fee specified for the
 		// current message.
