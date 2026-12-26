@@ -9,10 +9,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/spf13/cast"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 
 	"cosmossdk.io/log"
@@ -25,6 +27,7 @@ import (
 	snapshottypes "cosmossdk.io/store/snapshots/types"
 	storetypes "cosmossdk.io/store/types"
 	confixcmd "cosmossdk.io/tools/confix/cmd"
+	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
 	"github.com/cosmos/cosmos-sdk/baseapp"
 	"github.com/cosmos/cosmos-sdk/client"
 	clientcfg "github.com/cosmos/cosmos-sdk/client/config"
@@ -45,7 +48,6 @@ import (
 	"github.com/cosmos/cosmos-sdk/x/crisis"
 	genutilcli "github.com/cosmos/cosmos-sdk/x/genutil/client/cli"
 	genutiltypes "github.com/cosmos/cosmos-sdk/x/genutil/types"
-	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
 
 	rosettaCmd "github.com/cosmos/rosetta/cmd"
 
@@ -216,8 +218,26 @@ func NewRootCmd() (*cobra.Command, sdktestutil.TestEncodingConfig) {
 	if err := autoCliOpts.EnhanceRootCommand(rootCmd); err != nil {
 		panic(err)
 	}
+	setDefaultGasAdjustment(rootCmd)
 
 	return rootCmd, encodingConfig
+}
+
+// setDefaultGasAdjustment gives every command that takes --gas-adjustment this
+// chain's default. The SDK's own default is a constant, 1.0.
+func setDefaultGasAdjustment(cmd *cobra.Command) {
+	value := strconv.FormatFloat(servercfg.DefaultGasAdjustment, 'f', -1, 64)
+	for _, set := range []*pflag.FlagSet{cmd.Flags(), cmd.PersistentFlags()} {
+		if f := set.Lookup(flags.FlagGasAdjustment); f != nil {
+			f.DefValue = value
+			if err := f.Value.Set(value); err != nil {
+				panic(err)
+			}
+		}
+	}
+	for _, sub := range cmd.Commands() {
+		setDefaultGasAdjustment(sub)
+	}
 }
 
 func addModuleInitFlags(startCmd *cobra.Command) {
@@ -268,9 +288,6 @@ func txCommand() *cobra.Command {
 		authcmd.GetDecodeCommand(),
 		authcmd.GetSimulateCmd(),
 	)
-
-	// DefaultGasAdjustment value to use as default in gas-adjustment flag
-	flags.DefaultGasAdjustment = servercfg.DefaultGasAdjustment
 
 	cmd.PersistentFlags().String(flags.FlagChainID, "", "The network chain ID")
 

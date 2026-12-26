@@ -3,6 +3,7 @@ package keeper
 import (
 	"fmt"
 
+	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
 	storetypes "cosmossdk.io/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -31,6 +32,15 @@ func (k Keeper) Delegate(
 	}
 	if delegator.Equals(delegatee) {
 		return 0, math.ZeroInt(), types.ErrSelfDelegation
+	}
+	// Every inbound delegation is read on each tx of the delegatee that spends
+	// lent energy, and the delegatee cannot refuse one. Without these two limits
+	// anyone could pile up tiny ones until the victim's txs run out of gas.
+	if amount < types.MinDelegationAmount {
+		return 0, math.ZeroInt(), errorsmod.Wrapf(types.ErrInvalidAmount, "must lend at least %d energy", types.MinDelegationAmount)
+	}
+	if k.countInboundDelegations(ctx, delegatee.String()) >= types.MaxInboundDelegations {
+		return 0, math.ZeroInt(), types.ErrTooManyDelegations
 	}
 
 	params := k.GetParams(ctx)
@@ -149,6 +159,18 @@ func (k Keeper) Delegate(
 	}
 	k.setDelegation(ctx, d)
 	return id, lockedATOS, nil
+}
+
+// countInboundDelegations counts index keys only, stopping at the limit.
+func (k Keeper) countInboundDelegations(ctx sdk.Context, delegatee string) int {
+	prefix := types.DelegationByDelegateeKey(delegatee, 0)[:1+len(delegatee)+1]
+	it := storetypes.KVStorePrefixIterator(ctx.KVStore(k.storeKey), prefix)
+	defer it.Close()
+	n := 0
+	for ; it.Valid() && n < types.MaxInboundDelegations; it.Next() {
+		n++
+	}
+	return n
 }
 
 // Undelegate releases an outstanding delegation early. Only callable by

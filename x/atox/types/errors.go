@@ -11,4 +11,5 @@ var (
 	ErrPoolInsolvent    = errorsmod.Register(ModuleName, 7, "exchange pool balance below settled obligations")
 	ErrInvalidIndex     = errorsmod.Register(ModuleName, 8, "invalid conversion index")
 	ErrAtoxCannotLeave  = errorsmod.Register(ModuleName, 9, "atox cannot be escrowed for transfer off this chain")
+	ErrAtoxNotAccepted  = errorsmod.Register(ModuleName, 10, "atox is not accepted here")
 )

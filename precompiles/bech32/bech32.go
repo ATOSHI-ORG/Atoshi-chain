@@ -71,6 +71,9 @@ func (p Precompile) Run(_ *vm.EVM, contract *vm.Contract, _ bool) (bz []byte, er
 	}
 
 	argsBz := contract.Input[4:]
+	if err := cmn.CheckABIInputSize(method.Inputs, argsBz); err != nil {
+		return nil, err
+	}
 	args, err := method.Inputs.Unpack(argsBz)
 	if err != nil {
 		return nil, err

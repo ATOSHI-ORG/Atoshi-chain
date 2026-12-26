@@ -635,3 +635,41 @@ func (suite *EIP712TestSuite) TestTypedDataGeneration() {
 	suite.Require().NoError(err)
 	suite.Require().False(typedData.Types["TypemsgType1"] == nil)
 }
+
+func (suite *EIP712TestSuite) TestRejectsWhatTheWalletWouldNotShow() {
+	suite.SetupTest()
+	from, to := suite.createTestAddress(), suite.createTestAddress()
+	pubKey := func() *ethsecp256k1.PubKey { _, pk := suite.createTestKeyPair(); return pk }()
+	send := banktypes.NewMsgSend(from, to, suite.makeCoins(suite.denom, math.NewInt(1)))
+
+	signDoc := func(nMsgs int, payer, granter sdk.AccAddress) []byte {
+		b := suite.clientCtx.TxConfig.NewTxBuilder()
+		msgs := make([]sdk.Msg, nMsgs)
+		for i := range msgs {
+			msgs[i] = send
+		}
+		suite.Require().NoError(b.SetMsgs(msgs...))
+		b.SetGasLimit(200_000)
+		b.SetFeeAmount(suite.makeCoins(suite.denom, math.NewInt(1)))
+		b.SetFeePayer(payer)
+		b.SetFeeGranter(granter)
+		suite.Require().NoError(b.SetSignatures(signing.SignatureV2{
+			PubKey: pubKey, Data: &signing.SingleSignatureData{SignMode: signing.SignMode_SIGN_MODE_DIRECT},
+		}))
+		bz, err := authsigning.GetSignBytesAdapter(suite.clientCtx.CmdContext, suite.clientCtx.TxConfig.SignModeHandler(),
+			signing.SignMode_SIGN_MODE_DIRECT, authsigning.SignerData{ChainID: utils.TestnetChainID + "-1", PubKey: pubKey, Address: from.String()}, b.GetTx())
+		suite.Require().NoError(err)
+		return bz
+	}
+
+	for _, get := range []func([]byte) (apitypes.TypedData, error){eip712.GetEIP712TypedDataForMsg, eip712.LegacyGetEIP712TypedDataForMsg} {
+		_, err := get(signDoc(eip712.MaxPayloadMessages, nil, nil))
+		suite.Require().NoError(err)
+		_, err = get(signDoc(eip712.MaxPayloadMessages+1, nil, nil))
+		suite.Require().ErrorContains(err, "could not decode")
+		_, err = get(signDoc(1, nil, to))
+		suite.Require().ErrorContains(err, "could not decode")
+		_, err = get(signDoc(1, to, nil))
+		suite.Require().ErrorContains(err, "could not decode")
+	}
+}

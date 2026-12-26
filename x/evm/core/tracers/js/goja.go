@@ -35,6 +35,15 @@ import (
 
 var assetTracers = make(map[string]string)
 
+// AllowCustomTracers lets trace requests supply their own JavaScript. Off by
+// default: the source is evaluated before the trace timeout applies and cannot
+// be interrupted, so one request with an endless loop takes a CPU core for good
+// (GHSA-2999-w3cc-ccf6). Set once at startup from json-rpc.enable-custom-js-tracers.
+var AllowCustomTracers = false
+
+// ErrCustomTracerDisabled is returned for a tracer that is not a built-in name.
+var ErrCustomTracerDisabled = errors.New("custom JavaScript tracers are disabled on this node, use a built-in tracer name")
+
 // init retrieves the JavaScript transaction tracers included in go-ethereum.
 func init() {
 	var err error
@@ -130,6 +139,8 @@ type jsTracer struct {
 func newJsTracer(code string, ctx *tracers.Context, cfg json.RawMessage) (tracers.Tracer, error) {
 	if c, ok := assetTracers[code]; ok {
 		code = c
+	} else if !AllowCustomTracers {
+		return nil, ErrCustomTracerDisabled
 	}
 	vm := goja.New()
 	// By default field names are exported to JS as is, i.e. capitalized.

@@ -7,6 +7,7 @@ import (
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	"cosmossdk.io/math"
+	storetypes "cosmossdk.io/store/types"
 )
 
 // Hooks makes x/energy observe x/staking.
@@ -66,6 +67,18 @@ func (h Hooks) refresh(ctx context.Context, delAddr sdk.AccAddress) error {
 	// fixed gas budget and ran out.
 	h.k.ApplyStakedChange(sdkCtx, delAddr, h.k.stakedAtos(sdkCtx, delAddr))
 	return nil
+}
+
+// RefreshStaked recomputes the snapshot for a staking change that no hook
+// reports correctly: an unbonding that completes (no hook at all), and starting
+// or cancelling one (the hook fires halfway, when the coins are counted twice or
+// not at all). Left stale, the snapshot kept counting unbonded ATOS as staked on
+// top of the bank balance it had returned to.
+//
+// Not charged to the caller's gas: the staking precompile runs these messages on
+// a fixed gas budget, and the reads are bounded by the delegator's own records.
+func (k Keeper) RefreshStaked(ctx sdk.Context, delAddr sdk.AccAddress) {
+	_ = k.Hooks().refresh(ctx.WithGasMeter(storetypes.NewInfiniteGasMeter()), delAddr)
 }
 
 // AfterDelegationModified covers delegate, redelegate and partial undelegate:

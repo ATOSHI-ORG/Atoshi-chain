@@ -743,11 +743,26 @@ func NewAtoshi(
 	// happens to make a transfer. See x/energy/keeper/staking_hooks.go.
 	stakingKeeper.SetHooks(
 		stakingtypes.NewMultiStakingHooks(
-			app.DistrKeeper.Hooks(),
+			newBlockSafeDistrHooks(app.DistrKeeper),
 			app.SlashingKeeper.Hooks(),
 			app.EnergyKeeper.Hooks(),
 		),
 	)
+
+	// The hooks above fire before an unbonding entry is written or removed.
+	stakingKeeper.SetUnbondingObserver(func(ctx sdk.Context, delegator sdk.AccAddress) {
+		app.EnergyKeeper.RefreshStaked(ctx, delegator)
+	})
+
+	// A subsidized tx is free only if its message would succeed.
+	app.EnergyKeeper.SetSubsidyDryRun(func(ctx sdk.Context, msg sdk.Msg) error {
+		handler := app.MsgServiceRouter().Handler(msg)
+		if handler == nil {
+			return fmt.Errorf("no handler for %s", sdk.MsgTypeURL(msg))
+		}
+		_, err := handler(ctx, msg)
+		return err
+	})
 
 	app.StakingKeeper = *stakingKeeper
 
@@ -1111,6 +1126,9 @@ func NewAtoshi(
 
 	// wire up the versiondb's `StreamingService` and `MultiStore`.
 	if cast.ToBool(appOpts.Get("versiondb.enable")) {
+		if cast.ToString(appOpts.Get("streaming.abci.plugin")) != "" {
+			panic("versiondb.enable and streaming.abci.plugin cannot be used together")
+		}
 		app.qms, err = app.setupVersionDB(homePath, keys, tkeys, memKeys)
 		//nolint:nolintlint
 		if err != nil {
@@ -1234,7 +1252,20 @@ func (app *Atoshi) BeginBlocker(ctx sdk.Context) (sdk.BeginBlock, error) {
 
 // EndBlocker updates every end block
 func (app *Atoshi) EndBlocker(ctx sdk.Context) (sdk.EndBlock, error) {
-	return app.mm.EndBlock(ctx)
+	// x/staking has no hook for a completed unbonding, and x/energy must recount
+	// those delegators or their returned ATOS counts twice.
+	matured, err := app.matureUnbondingDelegators(ctx)
+	if err != nil {
+		return sdk.EndBlock{}, err
+	}
+	res, err := app.mm.EndBlock(ctx)
+	if err != nil {
+		return res, err
+	}
+	for _, addr := range matured {
+		app.EnergyKeeper.RefreshStaked(ctx, addr)
+	}
+	return res, nil
 }
 
 // The DeliverTx method is intentionally decomposed to calculate the transactions per second.
@@ -1756,6 +1787,8 @@ func (app *Atoshi) setupUpgradeHandlers() {
 			app.BridgeAdapterKeeper,
 			app.TokenomicsKeeper,
 			app.ValidatorPolicyKeeper,
+			app.EnergyKeeper,
+			GetMaccPerms(),
 		),
 	)
 

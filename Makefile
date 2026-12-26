@@ -539,7 +539,7 @@ proto-download-deps:
 ###############################################################################
 
 PACKAGE_NAME:=github.com/atoshi-chain/atoshi/v20
-GOLANG_CROSS_VERSION  = v1.22
+GOLANG_CROSS_VERSION  = v1.25
 GOPATH ?= '$(HOME)/go'
 release-dry-run:
 	docker run \

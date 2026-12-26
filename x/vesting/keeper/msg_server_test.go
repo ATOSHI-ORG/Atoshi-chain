@@ -878,3 +878,18 @@ func TestConvertVestingAccount(t *testing.T) {
 		})
 	}
 }
+
+// Funding is a plain send, so ATOX would move without its transfer fee.
+func TestMsgFundVestingAccountRejectsAtox(t *testing.T) {
+	nw := network.NewUnitTestNetwork()
+	ctx := nw.GetContext()
+	funder, _ := utiltx.NewAccAddressAndKey()
+	account, _ := utiltx.NewAccAddressAndKey()
+	coins := sdk.NewCoins(sdk.NewInt64Coin("aatox", 100))
+	nw.App.AccountKeeper.SetAccount(ctx, nw.App.AccountKeeper.NewAccountWithAddress(ctx, account))
+	_, err := nw.App.VestingKeeper.CreateClawbackVestingAccount(ctx, types.NewMsgCreateClawbackVestingAccount(funder, account, false))
+	require.NoError(t, err)
+	periods := sdkvesting.Periods{{Length: 0, Amount: coins}}
+	_, err = nw.App.VestingKeeper.FundVestingAccount(ctx, types.NewMsgFundVestingAccount(funder, account, time.Now(), periods, periods))
+	require.ErrorContains(t, err, "cannot be put on a vesting schedule")
+}

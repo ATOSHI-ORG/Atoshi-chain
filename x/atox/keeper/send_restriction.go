@@ -5,7 +5,9 @@ import (
 
 	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
+	hlcoretypes "github.com/bcp-innovations/hyperlane-cosmos/x/core/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	transfertypes "github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
 
 	"github.com/atoshi-chain/atoshi/v20/x/atox/types"
@@ -58,6 +60,9 @@ func (k Keeper) SendRestriction(ctx context.Context, from, to sdk.AccAddress, am
 	}
 
 	if err := k.rejectIBCEscrow(ctx, to); err != nil {
+		return to, err
+	}
+	if err := k.rejectGasPaymaster(to); err != nil {
 		return to, err
 	}
 
@@ -140,6 +145,20 @@ func (k Keeper) rejectIBCEscrow(ctx context.Context, to sdk.AccAddress) error {
 			return errorsmod.Wrapf(types.ErrAtoxCannotLeave,
 				"%s is the escrow account for %s/%s", to, ch.PortId, ch.ChannelId)
 		}
+	}
+	return nil
+}
+
+// rejectGasPaymaster refuses ATOX paid to the Hyperlane module account.
+//
+// Anyone can create an interchain gas paymaster that charges in any denom, pay
+// it, and claim the fees out to an address of their choice. Both legs touch a
+// module account, which the transfer fee exempts, so with ATOX as the denom that
+// was a transfer without the fee. Coins already in the account can still be
+// claimed out.
+func (k Keeper) rejectGasPaymaster(to sdk.AccAddress) error {
+	if to.Equals(authtypes.NewModuleAddress(hlcoretypes.ModuleName)) {
+		return errorsmod.Wrap(types.ErrAtoxNotAccepted, "interchain gas cannot be paid in atox")
 	}
 	return nil
 }

@@ -158,6 +158,14 @@ func (md MonoDecorator) AnteHandle(ctx sdk.Context, tx sdk.Tx, simulate bool, ne
 		return ctx, errorsmod.Wrap(errortypes.ErrUnknownRequest, "invalid transaction. Transaction without messages")
 	}
 
+	// BaseApp always sets the tx bytes, in every mode; only unit tests that call
+	// the handler directly leave them empty.
+	if txBytes := ctx.TxBytes(); len(txBytes) > 0 && !ctx.IsReCheckTx() {
+		if err := ValidateTxEncoding(msgs, txBytes); err != nil {
+			return ctx, err
+		}
+	}
+
 	// NOTE: the protocol does not support multiple EVM messages currently so
 	// this loop will complete after the first message.
 	for i, msg := range msgs {

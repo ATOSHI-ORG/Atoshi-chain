@@ -175,6 +175,11 @@ func (p Precompile) RunSetup(
 	// if the method type is `function` continue looking for arguments
 	if method.Type == abi.Function {
 		argsBz := contract.Input[4:]
+		// reject inputs that would decode to more than their encoded size
+		// (repeated offsets aliasing one tail) before the decoder allocates it
+		if err := CheckABIInputSize(method.Inputs, argsBz); err != nil {
+			return sdk.Context{}, nil, s, nil, uint64(0), nil, err
+		}
 		args, err = method.Inputs.Unpack(argsBz)
 		if err != nil {
 			return sdk.Context{}, nil, s, nil, uint64(0), nil, err
@@ -227,6 +232,12 @@ func (p Precompile) AddJournalEntries(stateDB *statedb.StateDB, _ snapshot) erro
 	for _, entry := range p.journalEntries {
 		switch entry.Op {
 		case Sub:
+			// A negative StateDB balance is the GHSA-7g4w-cg88-2cq2 mint. The
+			// StateDB models the whole bank balance here, so a precompile can
+			// never move more than it holds; fail the call if that ever breaks.
+			if bal := stateDB.GetBalance(entry.Account); bal.Cmp(entry.Amount) < 0 {
+				return fmt.Errorf("balance underflow for %s: have %s, sub %s", entry.Account.Hex(), bal, entry.Amount)
+			}
 			// add the corresponding balance change to the journal
 			stateDB.SubBalance(entry.Account, entry.Amount)
 		case Add:

@@ -91,13 +91,13 @@ func (p *Precompile) ClaimRewards(
 	// this happens when the precompile is called from a smart contract
 	if contract.CallerAddress != origin {
 		// rewards go to the withdrawer address
-		withdrawerHexAddr, err := p.getWithdrawerHexAddr(ctx, delegatorAddr)
+		withdrawerHexAddr, isEVMAddr, err := p.getWithdrawerHexAddr(ctx, delegatorAddr)
 		if err != nil {
 			return nil, err
 		}
 		convertedAmount := evmtypes.ConvertAmountTo18DecimalsBigInt(totalCoins.AmountOf(evmtypes.GetEVMCoinDenom()).BigInt())
 		// check if converted amount is greater than zero
-		if convertedAmount.Cmp(common.Big0) == 1 {
+		if isEVMAddr && convertedAmount.Cmp(common.Big0) == 1 {
 			p.SetBalanceChangeEntries(cmn.NewBalanceChangeEntry(withdrawerHexAddr, convertedAmount, cmn.Add))
 		}
 
@@ -181,13 +181,13 @@ func (p *Precompile) WithdrawDelegatorRewards(
 	// This prevents the stateDB from overwriting the changed balance in the bank keeper when committing the EVM state.
 	if contract.CallerAddress != origin {
 		// rewards go to the withdrawer address
-		withdrawerHexAddr, err := p.getWithdrawerHexAddr(ctx, delegatorHexAddr)
+		withdrawerHexAddr, isEVMAddr, err := p.getWithdrawerHexAddr(ctx, delegatorHexAddr)
 		if err != nil {
 			return nil, err
 		}
 		convertedAmount := evmtypes.ConvertAmountTo18DecimalsBigInt(res.Amount.AmountOf(evmtypes.GetEVMCoinDenom()).BigInt())
 		// check if converted amount is greater than zero
-		if convertedAmount.Cmp(common.Big0) == 1 {
+		if isEVMAddr && convertedAmount.Cmp(common.Big0) == 1 {
 			p.SetBalanceChangeEntries(cmn.NewBalanceChangeEntry(withdrawerHexAddr, convertedAmount, cmn.Add))
 		}
 	}
@@ -234,13 +234,13 @@ func (p *Precompile) WithdrawValidatorCommission(
 	// This prevents the stateDB from overwriting the changed balance in the bank keeper when committing the EVM state.
 	if contract.CallerAddress != origin {
 		// commissions go to the withdrawer address
-		withdrawerHexAddr, err := p.getWithdrawerHexAddr(ctx, validatorHexAddr)
+		withdrawerHexAddr, isEVMAddr, err := p.getWithdrawerHexAddr(ctx, validatorHexAddr)
 		if err != nil {
 			return nil, err
 		}
 		convertedAmount := evmtypes.ConvertAmountTo18DecimalsBigInt(res.Amount.AmountOf(evmtypes.GetEVMCoinDenom()).BigInt())
 		// check if converted amount is greater than zero
-		if convertedAmount.Cmp(common.Big0) == 1 {
+		if isEVMAddr && convertedAmount.Cmp(common.Big0) == 1 {
 			p.SetBalanceChangeEntries(cmn.NewBalanceChangeEntry(withdrawerHexAddr, convertedAmount, cmn.Add))
 		}
 	}
@@ -300,12 +300,17 @@ func (p *Precompile) FundCommunityPool(
 	return method.Outputs.Pack(true)
 }
 
-// getWithdrawerHexAddr is a helper function to get the hex address
-// of the withdrawer for the specified account address
-func (p Precompile) getWithdrawerHexAddr(ctx sdk.Context, delegatorAddr common.Address) (common.Address, error) {
+// getWithdrawerHexAddr returns the hex address of the withdrawer of the given
+// account, and whether the withdrawer has an EVM address at all. Cosmos
+// addresses may be longer than 20 bytes; truncating one would credit an
+// unrelated EVM account (GHSA-792f-p698-4rg8).
+func (p Precompile) getWithdrawerHexAddr(ctx sdk.Context, delegatorAddr common.Address) (common.Address, bool, error) {
 	withdrawerAccAddr, err := p.distributionKeeper.GetDelegatorWithdrawAddr(ctx, delegatorAddr.Bytes())
 	if err != nil {
-		return common.Address{}, err
+		return common.Address{}, false, err
 	}
-	return common.BytesToAddress(withdrawerAccAddr), nil
+	if len(withdrawerAccAddr) != common.AddressLength {
+		return common.Address{}, false, nil
+	}
+	return common.BytesToAddress(withdrawerAccAddr), true, nil
 }

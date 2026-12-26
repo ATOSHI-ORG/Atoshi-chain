@@ -82,6 +82,10 @@ enable-indexer = {{ .JSONRPC.EnableIndexer }}
 # Prometheus metrics path: /debug/metrics/prometheus
 metrics-address = "{{ .JSONRPC.MetricsAddress }}"
 
+# Allow trace requests to supply their own JavaScript tracer. It cannot be interrupted,
+# so this SHOULD NOT be enabled on nodes that serve untrusted requests.
+enable-custom-js-tracers = {{ .JSONRPC.EnableCustomJSTracers }}
+
 # Upgrade height for fix of revert gas refund logic when transaction reverted.
 fix-revert-gas-refund-height = {{ .JSONRPC.FixRevertGasRefundHeight }}
 

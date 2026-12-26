@@ -129,6 +129,9 @@ func (k *Keeper) SetBalance(ctx sdk.Context, addr common.Address, amount *big.In
 	// wrote the stale value back, burning whatever the precompile had just
 	// put there. Crediting one used to mint first and fail second, leaving
 	// the minted coins in the evm module. Either way the tx now fails.
+	if k.isReservedModuleAddress(cosmosAddr) {
+		return errorsmod.Wrapf(errortypes.ErrUnauthorized, "%s is a module account; its balance cannot be changed from the EVM", cosmosAddr)
+	}
 	if acct := k.accountKeeper.GetAccount(ctx, cosmosAddr); acct != nil {
 		if _, isModule := acct.(sdk.ModuleAccountI); isModule {
 			return errorsmod.Wrapf(errortypes.ErrUnauthorized, "%s is a module account; its balance cannot be changed from the EVM", cosmosAddr)
@@ -152,6 +155,17 @@ func (k *Keeper) SetBalance(ctx sdk.Context, addr common.Address, amount *big.In
 	return nil
 }
 
+// isReservedModuleAddress reports whether addr belongs to a module in the
+// permission table, whether or not its account has been created yet.
+func (k *Keeper) isReservedModuleAddress(addr sdk.AccAddress) bool {
+	for _, perms := range k.accountKeeper.GetModulePermissions() {
+		if perms.GetAddress().Equals(addr) {
+			return true
+		}
+	}
+	return false
+}
+
 // SetAccount updates nonce/balance/codeHash together.
 func (k *Keeper) SetAccount(ctx sdk.Context, addr common.Address, account statedb.Account) error {
 	if err := k.ValidateNativeContractAccountUpdate(ctx, addr, account.CodeHash, account.Balance); err != nil {
@@ -161,6 +175,13 @@ func (k *Keeper) SetAccount(ctx sdk.Context, addr common.Address, account stated
 	// update account
 	acct := k.accountKeeper.GetAccount(ctx, addr.Bytes())
 	if acct == nil {
+		// x/auth creates module accounts lazily, on first use. Storing a plain
+		// account at such an address first makes that later creation panic
+		// (GHSA-m8j9-7x4m-73vw). A module account that already exists may still
+		// be updated: x/erc20 deploys contracts from its own.
+		if k.isReservedModuleAddress(addr.Bytes()) {
+			return errorsmod.Wrapf(errortypes.ErrUnauthorized, "%s is reserved for a module account", sdk.AccAddress(addr.Bytes()))
+		}
 		acct = k.accountKeeper.NewAccountWithAddress(ctx, addr.Bytes())
 	}
 

@@ -177,6 +177,13 @@ func (d EnergyDeductDecorator) AnteHandle(
 		probeGas = 1
 	}
 
+	// Being on the whitelist is not enough to be free: the msg must be going to
+	// succeed and the block's free gas must not be used up. Otherwise hide the
+	// type from Consume so that the tx is charged like any other.
+	if len(msgs) == 1 && !d.energyKeeper.ClaimSubsidy(ctx, msgs[0], gasLimit) {
+		msgUrls = nil
+	}
+
 	consumed, err := d.energyKeeper.Consume(ctx, feePayer, probeGas, isDeploy, msgUrls)
 	if err != nil {
 		return ctx, err

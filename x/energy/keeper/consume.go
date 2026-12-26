@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 
+	storetypes "cosmossdk.io/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
 	"github.com/atoshi-chain/atoshi/v20/x/energy/types"
@@ -214,9 +215,10 @@ func (k Keeper) RefundEnergy(ctx sdk.Context, signer sdk.AccAddress, amount uint
 	// Phase 1: delegated pool, LIFO.
 	if delTarget > 0 {
 		undone := uint64(0)
+		free := unmetered(ctx)
 		for i := len(res.DelegationConsumptions) - 1; i >= 0 && undone < delTarget; i-- {
 			c := res.DelegationConsumptions[i]
-			d, ok := k.GetDelegation(ctx, c.DelegationID)
+			d, ok := k.GetDelegation(free, c.DelegationID)
 			if !ok {
 				// Delegation was undelegated / swept between Consume and
 				// this refund. Do NOT fall through to Phase 2 — that
@@ -233,7 +235,7 @@ func (k Keeper) RefundEnergy(ctx sdk.Context, signer sdk.AccAddress, amount uint
 				continue
 			}
 			d.Used -= step
-			k.setDelegation(ctx, d)
+			k.setDelegationRecord(free, d)
 			undone += step
 		}
 		// Credit only what we actually rolled back to a still-live
@@ -294,6 +296,15 @@ func (k Keeper) EstimateConsume(
 	return res
 }
 
+// unmetered returns ctx with a gas meter of its own, for the per-delegation
+// bookkeeping. Its cost depends on how many delegations others chose to make to
+// the account, which the account cannot control, so charging it to the account's
+// tx let anyone push that tx out of gas. types.MaxInboundDelegations bounds the
+// work instead.
+func unmetered(ctx sdk.Context) sdk.Context {
+	return ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+}
+
 // attributeDelegatedConsumption attributes `amount` units of consumed
 // energy to the delegatee's inbound delegations.
 //
@@ -316,6 +327,7 @@ func (k Keeper) attributeDelegatedConsumption(ctx sdk.Context, delegatee sdk.Acc
 	if amount == 0 {
 		return nil, nil
 	}
+	ctx = unmetered(ctx)
 
 	// Phase 1: snapshot every inbound delegation with remaining capacity.
 	var candidates []types.EnergyDelegation
@@ -354,7 +366,7 @@ func (k Keeper) attributeDelegatedConsumption(ctx sdk.Context, delegatee sdk.Acc
 	}
 
 	for _, d := range toUpdate {
-		k.setDelegation(ctx, d)
+		k.setDelegationRecord(ctx, d)
 	}
 	if remaining > 0 {
 		// Bookkeeping mismatch — DelegatedInUsable said we had more than

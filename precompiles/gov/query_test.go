@@ -7,6 +7,7 @@ import (
 	cmn "github.com/atoshi-chain/atoshi/v20/precompiles/common"
 	evmostypes "github.com/atoshi-chain/atoshi/v20/types"
 
+	"cosmossdk.io/collections"
 	"cosmossdk.io/math"
 	"github.com/cosmos/cosmos-sdk/testutil/testdata"
 	sdk "github.com/cosmos/cosmos-sdk/types"
@@ -686,4 +687,26 @@ func (s *PrecompileTestSuite) TestGetParams() {
 			}
 		})
 	}
+}
+
+// Tallying deletes the votes it counts. Asking for the tally of an active
+// proposal from a contract must not take them off the chain.
+func (s *PrecompileTestSuite) TestGetTallyResultKeepsVotes() {
+	s.SetupTest()
+	ctx, k, voter := s.network.GetContext(), s.network.App.GovKeeper, s.keyring.GetAccAddr(0)
+	proposal, err := k.SubmitProposal(ctx, TestProposalMsgs, "", "Proposal", "testing proposal", voter, false)
+	s.Require().NoError(err)
+	started, err := k.AddDeposit(ctx, proposal.Id, voter, sdk.NewCoins(sdk.NewCoin(s.network.GetBaseDenom(), math.NewInt(100))))
+	s.Require().NoError(err)
+	s.Require().True(started)
+	s.Require().NoError(k.AddVote(ctx, proposal.Id, voter, govv1.NewNonSplitVoteOption(govv1.OptionYes), ""))
+
+	method := s.precompile.Methods[gov.GetTallyResultMethod]
+	contract, callCtx := testutil.NewPrecompileContract(s.T(), ctx, s.keyring.GetAddr(0), s.precompile, 200_000)
+	_, err = s.precompile.GetTallyResult(callCtx, &method, contract, []interface{}{proposal.Id})
+	s.Require().NoError(err)
+
+	votes, err := k.Votes.Has(callCtx, collections.Join(proposal.Id, voter))
+	s.Require().NoError(err)
+	s.Require().True(votes, "the vote must still be there")
 }

@@ -152,6 +152,20 @@ func (b *Backend) FeeHistory(
 	lastBlock rpc.BlockNumber, // the block to start search , to oldest
 	rewardPercentiles []float64, // percentiles to fetch reward
 ) (*rpctypes.FeeHistoryResult, error) {
+	// Same limit as go-ethereum's gas price oracle (GHSA-gmmv-9r53-wg5g).
+	const maxRewardPercentiles = 100
+	if len(rewardPercentiles) > maxRewardPercentiles {
+		return nil, fmt.Errorf("invalid reward percentiles: %d is over the limit of %d", len(rewardPercentiles), maxRewardPercentiles)
+	}
+	for i, p := range rewardPercentiles {
+		if !(p >= 0 && p <= 100) {
+			return nil, fmt.Errorf("invalid reward percentile: %f", p)
+		}
+		if i > 0 && p <= rewardPercentiles[i-1] {
+			return nil, fmt.Errorf("invalid reward percentiles: #%d:%f >= #%d:%f", i-1, rewardPercentiles[i-1], i, p)
+		}
+	}
+
 	blockEnd := int64(lastBlock) //#nosec G115 G701 -- checked for int overflow already
 
 	if blockEnd < 0 {

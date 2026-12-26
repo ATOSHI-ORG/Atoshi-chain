@@ -103,6 +103,15 @@ func (k msgServer) EditValidator(goCtx context.Context, msg *types.MsgEditValida
 	return k.MsgServer.EditValidator(goCtx, msg)
 }
 
+// Undelegate relays to the Cosmos SDK, then reports the unbonding.
+func (k msgServer) Undelegate(goCtx context.Context, msg *types.MsgUndelegate) (*types.MsgUndelegateResponse, error) {
+	res, err := k.MsgServer.Undelegate(goCtx, msg)
+	if err != nil {
+		return nil, err
+	}
+	return res, k.notifyUnbonding(sdk.UnwrapSDKContext(goCtx), msg.DelegatorAddress)
+}
+
 // BeginRedelegate applies the self-stake cap when the delegator is the
 // destination validator's operator, then relays to the SDK.
 func (k msgServer) BeginRedelegate(goCtx context.Context, msg *types.MsgBeginRedelegate) (*types.MsgBeginRedelegateResponse, error) {
@@ -117,7 +126,7 @@ func (k msgServer) BeginRedelegate(goCtx context.Context, msg *types.MsgBeginRed
 
 // CancelUnbondingDelegation rejects unadmitted validators and applies the
 // self-stake cap when the delegator is the validator's operator, then relays
-// to the SDK.
+// to the SDK and reports the unbonding.
 func (k msgServer) CancelUnbondingDelegation(goCtx context.Context, msg *types.MsgCancelUnbondingDelegation) (*types.MsgCancelUnbondingDelegationResponse, error) {
 	if err := k.requireAdmittedValidator(goCtx, msg.ValidatorAddress); err != nil {
 		return nil, err
@@ -125,7 +134,11 @@ func (k msgServer) CancelUnbondingDelegation(goCtx context.Context, msg *types.M
 	if err := k.checkSelfStakeIncrease(goCtx, msg.DelegatorAddress, msg.ValidatorAddress, msg.Amount.Amount); err != nil {
 		return nil, err
 	}
-	return k.MsgServer.CancelUnbondingDelegation(goCtx, msg)
+	res, err := k.MsgServer.CancelUnbondingDelegation(goCtx, msg)
+	if err != nil {
+		return nil, err
+	}
+	return res, k.notifyUnbonding(sdk.UnwrapSDKContext(goCtx), msg.DelegatorAddress)
 }
 
 // UpdateParams rejects lowering max_validators below the admission count while

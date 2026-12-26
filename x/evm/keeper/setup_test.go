@@ -13,6 +13,7 @@ import (
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/grpc"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
+	"github.com/atoshi-chain/atoshi/v20/x/evm/core/tracers/js"
 	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
 	feemarkettypes "github.com/atoshi-chain/atoshi/v20/x/feemarket/types"
 	"github.com/stretchr/testify/suite"
@@ -38,6 +39,10 @@ type UnitTestSuite struct {
 var s *KeeperTestSuite
 
 func TestKeeperTestSuite(t *testing.T) {
+	// the tracing tests supply their own JavaScript, which nodes refuse by default
+	js.AllowCustomTracers = true
+	defer func() { js.AllowCustomTracers = false }()
+
 	s = new(KeeperTestSuite)
 	s.enableFeemarket = false
 	s.enableLondonHF = true

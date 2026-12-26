@@ -147,6 +147,12 @@ func decodeProtobufSignDoc(signDocBytes []byte) (apitypes.TypedData, error) {
 		return apitypes.TypedData{}, errors.New("body contains unsupported fields: TimeoutHeight, ExtensionOptions, or NonCriticalExtensionOptions")
 	}
 
+	// The converted payload does not carry these, so a wallet would sign without
+	// showing them (GHSA-7xxp-gq2c-x47x).
+	if authInfo.Fee == nil || authInfo.Fee.Granter != "" || authInfo.Fee.Payer != "" {
+		return apitypes.TypedData{}, errors.New("auth info has no fee or contains an unsupported fee granter or payer")
+	}
+
 	if len(authInfo.SignerInfos) != 1 {
 		return apitypes.TypedData{}, fmt.Errorf("invalid number of signer infos provided, expected 1 got %v", len(authInfo.SignerInfos))
 	}
@@ -209,11 +215,20 @@ func validateCodecInit() error {
 	return nil
 }
 
+// MaxPayloadMessages is the maximum number of messages an EIP-712 payload may
+// contain. Conversion cost grows faster than linearly with the number of
+// messages and is paid before any gas is charged (GHSA-9mxw-68w9-5fxv).
+const MaxPayloadMessages = 32
+
 // validatePayloadMessages ensures that the transaction messages can be represented in an EIP-712
 // encoding by checking that messages exist and share a single signer.
 func validatePayloadMessages(msgs []sdk.Msg) error {
 	if len(msgs) == 0 {
 		return errors.New("unable to build EIP-712 payload: transaction does contain any messages")
+	}
+
+	if len(msgs) > MaxPayloadMessages {
+		return fmt.Errorf("unable to build EIP-712 payload: number of messages (%d) exceeds the maximum of %d", len(msgs), MaxPayloadMessages)
 	}
 
 	var msgSigner sdk.AccAddress

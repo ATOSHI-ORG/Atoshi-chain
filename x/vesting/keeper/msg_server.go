@@ -14,6 +14,7 @@ import (
 	sdkvesting "github.com/cosmos/cosmos-sdk/x/auth/vesting/types"
 	distributiontypes "github.com/cosmos/cosmos-sdk/x/distribution/types"
 	"github.com/atoshi-chain/atoshi/v20/utils"
+	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
 	"github.com/atoshi-chain/atoshi/v20/x/vesting/types"
 )
 
@@ -134,6 +135,14 @@ func (k Keeper) FundVestingAccount(goCtx context.Context, msg *types.MsgFundVest
 
 	vestingCoins := msg.VestingPeriods.TotalAmount()
 	lockupCoins := msg.LockupPeriods.TotalAmount()
+
+	// Funding is a plain bank send, which would move ATOX without its transfer
+	// fee. Schedules that already hold ATOX can still be clawed back.
+	for _, coins := range []sdk.Coins{vestingCoins, lockupCoins} {
+		if coins.AmountOf(atoshitypes.AtoxBaseDenom).IsPositive() {
+			return nil, errorsmod.Wrapf(errortypes.ErrInvalidRequest, "%s cannot be put on a vesting schedule", atoshitypes.AtoxBaseDenom)
+		}
+	}
 
 	// If lockup absent, default to an instant unlock schedule
 	if !vestingCoins.IsZero() && len(msg.LockupPeriods) == 0 {

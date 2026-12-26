@@ -11,4 +11,5 @@ var (
 	ErrUnauthorized        = errorsmod.Register(ModuleName, 7, "unauthorized")
 	ErrEnergyDisabled      = errorsmod.Register(ModuleName, 8, "energy module is disabled")
 	ErrSelfDelegation      = errorsmod.Register(ModuleName, 9, "cannot delegate to self")
+	ErrTooManyDelegations  = errorsmod.Register(ModuleName, 10, "account already has the maximum number of inbound energy delegations")
 )

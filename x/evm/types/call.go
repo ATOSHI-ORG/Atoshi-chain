@@ -15,3 +15,11 @@ const (
 // calls within a transaction. We want to limit this because
 // for each precompile tx we're creating a cached context
 const MaxPrecompileCalls uint64 = 7
+
+// Limits on the logs one EVM message may retain (GHSA-7cxm-ggr3-5j9j). Logs are
+// kept in memory, copied into events and stored, so without a cap one cheap tx
+// can exhaust the memory of every node that executes it.
+const (
+	MaxLogsPerTx         = 65_536
+	MaxLogDataBytesPerTx = 4 * 1024 * 1024
+)

@@ -57,6 +57,7 @@ import (
 	ethdebug "github.com/atoshi-chain/atoshi/v20/rpc/namespaces/ethereum/debug"
 	"github.com/atoshi-chain/atoshi/v20/server/config"
 	srvflags "github.com/atoshi-chain/atoshi/v20/server/flags"
+	jstracers "github.com/atoshi-chain/atoshi/v20/x/evm/core/tracers/js"
 	evmostypes "github.com/atoshi-chain/atoshi/v20/types"
 )
 
@@ -202,6 +203,7 @@ which accepts a path for the resulting pprof file.
 	cmd.Flags().Int32(srvflags.JSONRPCBlockRangeCap, config.DefaultBlockRangeCap, "Sets the max block range allowed for `eth_getLogs` query")
 	cmd.Flags().Int(srvflags.JSONRPCMaxOpenConnections, config.DefaultMaxOpenConnections, "Sets the maximum number of simultaneous connections for the server listener") //nolint:lll
 	cmd.Flags().Bool(srvflags.JSONRPCEnableIndexer, false, "Enable the custom tx indexer for json-rpc")
+	cmd.Flags().Bool(srvflags.JSONRPCEnableCustomJSTracers, false, "Allow trace requests to supply their own JavaScript tracer. Do not enable on public nodes")
 	cmd.Flags().Bool(srvflags.JSONRPCEnableMetrics, false, "Define if EVM rpc metrics server should be enabled")
 
 	cmd.Flags().String(srvflags.EVMTracer, config.DefaultEVMTracer, "the EVM tracer type to collect execution traces from the EVM transaction execution (json|struct|access_list|markdown)") //nolint:lll
@@ -251,6 +253,7 @@ func startStandAlone(svrCtx *server.Context, opts StartOptions) error {
 		svrCtx.Logger.Error("failed to get server config", "error", err.Error())
 		return err
 	}
+	jstracers.AllowCustomTracers = config.JSONRPC.EnableCustomJSTracers
 
 	if err := config.ValidateBasic(); err != nil {
 		svrCtx.Logger.Error("invalid server config", "error", err.Error())
@@ -344,6 +347,7 @@ func startInProcess(svrCtx *server.Context, clientCtx client.Context, opts Start
 		logger.Error("failed to get server config", "error", err.Error())
 		return err
 	}
+	jstracers.AllowCustomTracers = config.JSONRPC.EnableCustomJSTracers
 
 	if err := config.ValidateBasic(); err != nil {
 		logger.Error("invalid server config", "error", err.Error())

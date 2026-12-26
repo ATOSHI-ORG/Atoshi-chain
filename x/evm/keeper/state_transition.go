@@ -328,10 +328,20 @@ func (k *Keeper) ApplyMessageWithConfig(
 		// - reset sender's nonce to msg.Nonce() before calling evm.
 		// - increase sender's nonce by one no matter the result.
 		stateDB.SetNonce(sender.Address(), msg.Nonce())
+		snapshot := stateDB.Snapshot()
 		ret, _, leftoverGas, vmErr = evm.Create(sender, msg.Data(), leftoverGas, msg.Value())
+		if logErr := stateDB.LogLimitError(); logErr != nil {
+			stateDB.RevertToSnapshot(snapshot)
+			ret, leftoverGas, vmErr = nil, 0, logErr
+		}
 		stateDB.SetNonce(sender.Address(), msg.Nonce()+1)
 	} else {
+		snapshot := stateDB.Snapshot()
 		ret, leftoverGas, vmErr = evm.Call(sender, *msg.To(), msg.Data(), leftoverGas, msg.Value())
+		if logErr := stateDB.LogLimitError(); logErr != nil {
+			stateDB.RevertToSnapshot(snapshot)
+			ret, leftoverGas, vmErr = nil, 0, logErr
+		}
 	}
 
 	refundQuotient := params.RefundQuotient

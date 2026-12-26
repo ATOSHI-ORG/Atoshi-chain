@@ -13,21 +13,14 @@ import (
 	evmkeeper "github.com/atoshi-chain/atoshi/v20/x/evm/keeper"
 	stakingkeeper "github.com/atoshi-chain/atoshi/v20/x/staking/keeper"
 	tokenomicskeeper "github.com/atoshi-chain/atoshi/v20/x/tokenomics/keeper"
-	tokenomicstypes "github.com/atoshi-chain/atoshi/v20/x/tokenomics/types"
 	validatorpolicykeeper "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/keeper"
 )
-
-// AccountKeeper is the minimal slice of x/auth used to materialize the
-// slash_pool module account during the upgrade.
-type AccountKeeper interface {
-	GetModuleAccount(ctx context.Context, moduleName string) sdk.ModuleAccountI
-}
 
 // CreateUpgradeHandler returns the v21.2 upgrade handler.
 //
 // Performed atomically at the upgrade block:
-//  1. RunMigrations (initializes newly added x/warp KVStore).
-//  2. Materialize slash_pool module account in x/auth.
+//  1. Create every module account, slash_pool and warp included.
+//  2. RunMigrations (initializes newly added x/warp KVStore).
 //  3. Enable protocol-level native ATOS smart-contract transfer restriction
 //     (blocks WATOS / native ATOS Uniswap pools while leaving Meme/ERC-20 DEXs open).
 //  4. Enable self-bond-only consensus power (#1) and set MaxValidators = 27 (#4).
@@ -35,6 +28,8 @@ type AccountKeeper interface {
 //  6. Switch x/bridgeadapter to 1:1 peg, enable bridgeOutQuota (R0 = 10,000 ATOS),
 //     and keep bridge switches paused until governance wires V2 Ethereum contracts.
 //  7. Update x/tokenomics PriceBase to $0.0003 for the new 10T token.
+//  8. Write the validator admission list and turn the policy on.
+//  9. Recount the staked ATOS in energy snapshots.
 func CreateUpgradeHandler(
 	mm *module.Manager,
 	configurator module.Configurator,
@@ -45,21 +40,21 @@ func CreateUpgradeHandler(
 	bridgeAdapterKeeper bakeeper.Keeper,
 	tokenomicsKeeper tokenomicskeeper.Keeper,
 	policyKeeper validatorpolicykeeper.Keeper,
+	energyKeeper EnergyKeeper,
+	maccPerms map[string][]string,
 ) upgradetypes.UpgradeHandler {
 	return func(c context.Context, _ upgradetypes.Plan, vm module.VersionMap) (module.VersionMap, error) {
 		ctx := sdk.UnwrapSDKContext(c)
 		logger := ctx.Logger().With("upgrade", UpgradeName)
 
+		// 1. Before anything can ask for one: GetModuleAccount panics when a plain
+		// account sits at a module address, and anybody could have made one by
+		// sending coins there.
+		createModuleAccounts(ctx, ak, maccPerms)
+
 		newVM, err := mm.RunMigrations(ctx, configurator, vm)
 		if err != nil {
 			return newVM, err
-		}
-
-		// 1. Materialize slash_pool module account (zero permissions).
-		if ak != nil {
-			if macc := ak.GetModuleAccount(ctx, tokenomicstypes.SlashPoolName); macc == nil {
-				return newVM, fmt.Errorf("failed to materialize %s module account", tokenomicstypes.SlashPoolName)
-			}
 		}
 
 		// 2. Activate native ATOS smart-contract transfer guard.
@@ -128,6 +123,9 @@ func CreateUpgradeHandler(
 			return newVM, fmt.Errorf("enable admission policy: %w", err)
 		}
 		logger.Info("enabled validator admission policy")
+
+		// 8. Unbondings completed before this version left snapshots too high.
+		refreshStakedSnapshots(ctx, energyKeeper)
 
 		// Do not call ApplyAndReturnValidatorSetUpdates here. That call records
 		// the new powers as already applied, so the staking EndBlock of this

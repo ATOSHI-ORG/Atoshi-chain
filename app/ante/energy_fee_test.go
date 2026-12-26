@@ -485,3 +485,91 @@ func TestEnergyFee_PartialShortfallOnlyBurnsActuallyPaidFee(t *testing.T) {
 	after := app.BankKeeper.GetBalance(ctx, feeCollectorAddr, denom).Amount
 	require.Equal(t, before, after, "partial-shortfall tx must burn only what it paid, preserving pre-existing fee_collector balance")
 }
+
+// A whitelisted msg type is free only if the msg is going to succeed. A price
+// report from an address that is not a feeder used to be included for nothing.
+func TestSubsidy_FailingMsgIsNotFree(t *testing.T) {
+	s := newEnergyFeeSuite(t, 2)
+	key := s.keyring.GetKey(0)
+	report := &oracletypes.MsgReportPrice{
+		Feeder: key.AccAddr.String(), Price: math.LegacyOneDec(), Volume24h: math.LegacyOneDec(), Source: "x",
+	}
+
+	// With nothing to pay with, the tx does not get past the AnteHandler.
+	ctx, bank := s.nw.GetContext(), s.nw.App.BankKeeper
+	s.setEnergy(t, key.AccAddr, 0)
+	all := sdk.NewCoins(bank.GetBalance(ctx, key.AccAddr, s.nw.GetBaseDenom()))
+	require.NoError(t, bank.SendCoins(ctx, key.AccAddr, s.keyring.GetAccAddr(1), all))
+	out := s.deliver(t, key.Priv, energytypes.MaxSubsidizedTxGas, nil, report)
+	require.Error(t, out.anteErr)
+
+	// With funds, it is charged like any other failing tx.
+	require.NoError(t, bank.SendCoins(ctx, s.keyring.GetAccAddr(1), key.AccAddr, all))
+	s.setEnergy(t, key.AccAddr, 0)
+	before := s.balanceOf(key.AccAddr)
+	out = s.deliver(t, key.Priv, energytypes.MaxSubsidizedTxGas, nil, report)
+	require.NoError(t, out.anteErr)
+	require.Error(t, out.msgErr)
+	require.False(t, out.free)
+	require.True(t, s.balanceOf(key.AccAddr).LT(before))
+}
+
+// Free gas is limited per msg type and block.
+func TestSubsidy_PerBlockLimit(t *testing.T) {
+	s := newEnergyFeeSuite(t, 3)
+	ctx, k := s.nw.GetContext().WithIsCheckTx(false), s.nw.App.EnergyKeeper
+	feeder, lender := s.keyring.GetAccAddr(0), s.keyring.GetAccAddr(1)
+	op := s.nw.App.OracleKeeper.GetParams(ctx)
+	op.AllowedFeeders = []string{feeder.String()}
+	require.NoError(t, s.nw.App.OracleKeeper.SetParams(ctx, op))
+	s.setEnergy(t, lender, 100_000)
+
+	report := &oracletypes.MsgReportPrice{
+		Feeder: feeder.String(), Price: math.LegacyMustNewDecFromStr("0.15"), Volume24h: math.LegacyOneDec(), Source: "x",
+	}
+	delegate := &energytypes.MsgDelegateEnergy{
+		Delegator: lender.String(), Delegatee: feeder.String(), Amount: 50_000,
+	}
+	n := energykeeper.MaxSubsidizedGasPerBlock / energytypes.MaxSubsidizedTxGas
+	for i := uint64(0); i < n; i++ {
+		require.True(t, k.ClaimSubsidy(ctx, delegate, energytypes.MaxSubsidizedTxGas), "tx %d", i)
+	}
+	require.False(t, k.ClaimSubsidy(ctx, delegate, energytypes.MaxSubsidizedTxGas), "limit reached")
+	require.True(t, k.ClaimSubsidy(ctx, report, energytypes.MaxSubsidizedTxGas), "another type has its own limit")
+	require.True(t, k.ClaimSubsidy(ctx.WithBlockHeight(ctx.BlockHeight()+1), delegate, energytypes.MaxSubsidizedTxGas), "next block starts over")
+	require.True(t, k.ClaimSubsidy(ctx.WithIsCheckTx(true), delegate, energytypes.MaxSubsidizedTxGas), "CheckTx is for the next block")
+	require.EqualValues(t, 100_000, s.energyOf(lender), "the dry run must not write anything")
+}
+
+// Nobody may make another account's txs run out of gas by lending it energy in
+// many small pieces.
+func TestEnergyDelegation_InboundLimits(t *testing.T) {
+	s := newEnergyFeeSuite(t, 3)
+	ctx, k := s.nw.GetContext(), s.nw.App.EnergyKeeper
+	lender, victim := s.keyring.GetAccAddr(0), s.keyring.GetAccAddr(1)
+	p := k.GetParams(ctx)
+	p.TxEnergyHoldingThreshold = s.balanceOf(lender).QuoRaw(1000)
+	require.NoError(t, k.SetParams(ctx, p))
+	s.setEnergy(t, lender, 1_000_000)
+
+	_, _, err := k.Delegate(ctx, lender, victim, energytypes.MinDelegationAmount-1, 86_400)
+	require.ErrorIs(t, err, energytypes.ErrInvalidAmount)
+	for i := 0; i < energytypes.MaxInboundDelegations; i++ {
+		_, _, err := k.Delegate(ctx, lender, victim, energytypes.MinDelegationAmount, 86_400)
+		require.NoError(t, err)
+	}
+	_, _, err = k.Delegate(ctx, lender, victim, energytypes.MinDelegationAmount, 86_400)
+	require.ErrorIs(t, err, energytypes.ErrTooManyDelegations)
+
+	// The worst case still leaves room in a default 200k gas tx.
+	s.setEnergy(t, victim, 0)
+	metered := ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+	_, err = k.Consume(metered, victim, energytypes.MinDelegationAmount, false, nil)
+	require.NoError(t, err)
+	t.Logf("consume with %d inbound delegations: %d gas", energytypes.MaxInboundDelegations, metered.GasMeter().GasConsumed())
+	metered = ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+	_, err = k.Consume(metered, victim, 200_000, false, nil)
+	require.NoError(t, err)
+	t.Logf("consume all of them: %d gas", metered.GasMeter().GasConsumed())
+	require.Less(t, metered.GasMeter().GasConsumed(), uint64(100_000))
+}

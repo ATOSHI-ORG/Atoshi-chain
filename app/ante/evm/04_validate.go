@@ -3,14 +3,17 @@
 package evm
 
 import (
+	"bytes"
 	"errors"
 	"math/big"
 
 	errorsmod "cosmossdk.io/errors"
 	sdkmath "cosmossdk.io/math"
+	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
 	errortypes "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/types/tx"
+	"github.com/cosmos/gogoproto/proto"
 
 	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
 )
@@ -52,6 +55,70 @@ func checkDisabledCreateCall(
 		return errorsmod.Wrap(evmtypes.ErrCallDisabled, "failed to perform a call")
 	}
 	return nil
+}
+
+// ValidateTxEncoding rejects an Ethereum tx whose bytes are not exactly the
+// Cosmos envelope that BuildTx produces for its signed messages.
+//
+// The signature only covers the Ethereum payload. Everything around it -- unknown
+// protobuf fields, extra fee coins, over-long address strings in an access list
+// -- can be padded by anyone, takes block space, and is charged no gas
+// (GHSA-vpqf-rvwx-h9gr). Rebuilding the messages from the decoded Ethereum txs
+// rather than re-encoding them as received is what covers the nested padding.
+func ValidateTxEncoding(msgs []sdktypes.Msg, txBytes []byte) error {
+	canonical, err := encodeCanonicalEnvelope(msgs)
+	if err != nil {
+		return errorsmod.Wrap(err, "failed to encode the canonical tx envelope")
+	}
+	if !bytes.Equal(txBytes, canonical) {
+		return errorsmod.Wrap(errortypes.ErrInvalidRequest, "ethereum tx envelope is not canonically encoded")
+	}
+	return nil
+}
+
+// encodeCanonicalEnvelope mirrors MsgEthereumTx.BuildTx, summing fee and gas over
+// all messages as CheckTxFee expects.
+func encodeCanonicalEnvelope(msgs []sdktypes.Msg) ([]byte, error) {
+	option, err := codectypes.NewAnyWithValue(&evmtypes.ExtensionOptionsEthereumTx{})
+	if err != nil {
+		return nil, err
+	}
+
+	anys := make([]*codectypes.Any, 0, len(msgs))
+	totalFee, totalGas := new(big.Int), uint64(0)
+	for _, msg := range msgs {
+		ethMsg, txData, err := evmtypes.UnpackEthMsg(msg)
+		if err != nil {
+			return nil, err
+		}
+		clean := &evmtypes.MsgEthereumTx{}
+		if err := clean.FromEthereumTx(ethMsg.AsTransaction()); err != nil {
+			return nil, err
+		}
+		msgAny, err := codectypes.NewAnyWithValue(clean)
+		if err != nil {
+			return nil, err
+		}
+		anys = append(anys, msgAny)
+		totalFee.Add(totalFee, txData.Fee())
+		totalGas += txData.GetGas()
+	}
+
+	// NewIntFromBigInt panics above this, and no coin can carry it.
+	if totalFee.BitLen() > sdkmath.MaxBitLen {
+		return nil, errorsmod.Wrap(errortypes.ErrInvalidRequest, "fee exceeds the maximum coin amount")
+	}
+	var fees sdktypes.Coins
+	if totalFee.Sign() > 0 {
+		fees = evmtypes.ConvertCoinsFrom18Decimals(sdktypes.Coins{
+			sdktypes.NewCoin(evmtypes.GetEVMCoinDenom(), sdkmath.NewIntFromBigInt(totalFee)),
+		})
+	}
+
+	return proto.Marshal(&tx.Tx{
+		Body:     &tx.TxBody{Messages: anys, ExtensionOptions: []*codectypes.Any{option}},
+		AuthInfo: &tx.AuthInfo{Fee: &tx.Fee{Amount: fees, GasLimit: totalGas}},
+	})
 }
 
 // ValidateTx validates an Ethereum specific transaction type and returns an error if invalid.

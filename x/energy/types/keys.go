@@ -20,6 +20,13 @@ const (
 	// normal operation the governance-set params value is preferred.
 	// Kept aligned with the DefaultParams() value for consistency.
 	DefaultDelegationDurationSeconds int64 = 24 * 60 * 60 // 24h = 86400 s
+
+	// MinDelegationAmount is the least energy one delegation may lend.
+	MinDelegationAmount uint64 = 1_000
+
+	// MaxInboundDelegations is how many delegations one account may have lent to
+	// it at a time.
+	MaxInboundDelegations = 50
 )
 
 const (
@@ -36,6 +43,7 @@ const (
 	// more; EndBlocker only deletes markers an older binary left behind.
 	// The byte stays reserved -- never reuse it for another store.
 	prefixPendingReservation
+	prefixSubsidizedGas
 )
 
 var (
@@ -48,6 +56,12 @@ var (
 	KeyNextDelegationID           = []byte{prefixNextDelegationID}
 	KeyPrefixPendingReservation   = []byte{prefixPendingReservation}
 )
+
+// SubsidizedGasKey holds how much gas a subsidized message type has used for
+// free in the current block.
+func SubsidizedGasKey(msgTypeURL string) []byte {
+	return append([]byte{prefixSubsidizedGas}, []byte(msgTypeURL)...)
+}
 
 // PendingReservationKey is the key a legacy reservation marker was
 // stored under (prefix + sha256 of the raw tx bytes). Only tests write

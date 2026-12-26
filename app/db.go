@@ -27,7 +27,7 @@ const versionDB = "versiondb"
 // NOTE: this code is only included in a build with rocksdb.
 // Otherwise, the setupVersionDB code on 'app/db_placeholder.go' will be included
 // in the compiled binary
-func (app *Evmos) setupVersionDB(
+func (app *Atoshi) setupVersionDB(
 	homePath string,
 	keys map[string]*storetypes.KVStoreKey,
 	tkeys map[string]*storetypes.TransientStoreKey,
@@ -50,9 +50,11 @@ func (app *Evmos) setupVersionDB(
 	app.CommitMultiStore().AddListeners(exposedKeys)
 
 	// register in app streaming manager
-	sm := app.StreamingManager()
-	sm.ABCIListeners = append(sm.ABCIListeners, versiondb.NewStreamingService(store))
-	app.SetStreamingManager(sm)
+	// NOTE: this replaces any ABCI streaming plugin; New() refuses to start with
+	// both enabled, because upstream BaseApp has no getter to merge them.
+	app.SetStreamingManager(storetypes.StreamingManager{
+		ABCIListeners: []storetypes.ABCIListener{versiondb.NewStreamingService(store)},
+	})
 
 	delegatedStoreKeys := make(map[storetypes.StoreKey]struct{})
 	for _, k := range tkeys {

@@ -150,7 +150,7 @@ func TestConvertEvmCoinFrom18Decimals(t *testing.T) {
 
 			if !tc.expErr {
 				require.NoError(t, err)
-				require.Equal(t, tc.expCoin, coinConverted, "expected a different coin")
+				require.Equal(t, tc.expCoin.String(), coinConverted.String(), "expected a different coin")
 			} else {
 				require.Error(t, err)
 			}

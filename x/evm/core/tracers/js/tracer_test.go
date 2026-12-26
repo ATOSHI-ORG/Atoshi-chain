@@ -56,6 +56,20 @@ type vmContext struct {
 	txCtx    vm.TxContext
 }
 
+func init() { AllowCustomTracers = true }
+
+func TestCustomTracerDisabledByDefault(t *testing.T) {
+	AllowCustomTracers = false
+	defer func() { AllowCustomTracers = true }()
+	_, err := newJsTracer("{result: function(){}, fault: function(){}}", nil, nil)
+	if err != ErrCustomTracerDisabled {
+		t.Fatalf("custom source must be refused, got %v", err)
+	}
+	if _, err := newJsTracer("callTracerLegacy", nil, nil); err != nil {
+		t.Fatalf("built-in tracers must still work, got %v", err)
+	}
+}
+
 func testCtx() *vmContext {
 	return &vmContext{blockCtx: vm.BlockContext{BlockNumber: big.NewInt(1)}, txCtx: vm.TxContext{GasPrice: big.NewInt(100000)}}
 }

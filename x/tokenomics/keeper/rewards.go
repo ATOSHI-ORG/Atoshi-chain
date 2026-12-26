@@ -365,14 +365,18 @@ func (k Keeper) TriggerRelease(ctx sdk.Context, state *tokenomicstypes.ReleaseSt
 	// error here would abort the EndBlocker and stall the chain on a bridge that
 	// is merely unconfigured or paused.
 	if k.tierDispatcher != nil {
+		// On a cache, so that a dispatch failing halfway leaves nothing behind.
+		dispatchCtx, write := ctx.CacheContext()
 		if _, err := k.tierDispatcher.DispatchTierRelease(
-			ctx, state.TotalMinerReleased, state.TotalProjectReleased,
+			dispatchCtx, state.TotalMinerReleased, state.TotalProjectReleased,
 		); err != nil {
 			k.Logger(ctx).Error("tier release dispatch failed; next release will resend the cumulative target",
 				"error", err,
 				"cumulative_miner", state.TotalMinerReleased.String(),
 				"cumulative_project", state.TotalProjectReleased.String(),
 			)
+		} else {
+			write()
 		}
 	}
 

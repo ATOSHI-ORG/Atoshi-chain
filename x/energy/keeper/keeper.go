@@ -34,6 +34,8 @@ type Keeper struct {
 	// Deferring the read to first use keeps the two denoms equal by
 	// construction without depending on keeper wiring order.
 	baseDenomFn func() string
+
+	subsidy *subsidyConfig
 }
 
 func NewKeeper(
@@ -58,6 +60,7 @@ func NewKeeper(
 		feemarketKeeper: fk,
 		authority:       authority,
 		baseDenomFn:     baseDenomFn,
+		subsidy:         &subsidyConfig{},
 	}
 }
 
@@ -140,11 +143,17 @@ func (k Keeper) GetDelegation(ctx sdk.Context, id uint64) (types.EnergyDelegatio
 // setDelegation writes the primary record and refreshes secondary indexes.
 // Called by Delegate / consume / Undelegate / EndBlocker.
 func (k Keeper) setDelegation(ctx sdk.Context, d types.EnergyDelegation) {
+	k.setDelegationRecord(ctx, d)
 	store := ctx.KVStore(k.storeKey)
-	store.Set(types.DelegationKey(d.Id), k.cdc.MustMarshal(&d))
 	store.Set(types.DelegationByExpiryKey(d.ExpiresAt, d.Id), []byte{1})
 	store.Set(types.DelegationByDelegatorKey(d.Delegator, d.Id), []byte{1})
 	store.Set(types.DelegationByDelegateeKey(d.Delegatee, d.Id), []byte{1})
+}
+
+// setDelegationRecord writes the primary record only, for changes that do not
+// touch an indexed field.
+func (k Keeper) setDelegationRecord(ctx sdk.Context, d types.EnergyDelegation) {
+	ctx.KVStore(k.storeKey).Set(types.DelegationKey(d.Id), k.cdc.MustMarshal(&d))
 }
 
 // SetDelegationForTest is a public wrapper around setDelegation that

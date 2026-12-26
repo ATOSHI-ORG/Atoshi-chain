@@ -29,6 +29,33 @@ type Keeper struct {
 	// be wired after staking is constructed. Until then every validator is
 	// treated as admitted.
 	validatorAdmission *validatorAdmissionSource
+
+	// unbondingObserver is shared by pointer for the same reason.
+	unbondingObserver *unbondingObserver
+}
+
+// unbondingObserver is told about a delegator after an unbonding was started or
+// cancelled, once all of the staking state is final.
+type unbondingObserver struct {
+	notify func(ctx sdk.Context, delegator sdk.AccAddress)
+}
+
+// SetUnbondingObserver wires the callback run after an unbonding is started or
+// cancelled. The SDK's staking hooks fire before the unbonding entry is written.
+func (k *Keeper) SetUnbondingObserver(notify func(ctx sdk.Context, delegator sdk.AccAddress)) {
+	k.unbondingObserver.notify = notify
+}
+
+func (k Keeper) notifyUnbonding(ctx sdk.Context, delegator string) error {
+	if k.unbondingObserver == nil || k.unbondingObserver.notify == nil {
+		return nil
+	}
+	addr, err := sdk.AccAddressFromBech32(delegator)
+	if err != nil {
+		return err
+	}
+	k.unbondingObserver.notify(ctx, addr)
+	return nil
 }
 
 // minSelfDelegationSource holds the chain-wide validator self-stake floor
@@ -69,5 +96,6 @@ func NewKeeper(
 		bk:                 bk,
 		minSelfDelegation:  &minSelfDelegationSource{},
 		validatorAdmission: &validatorAdmissionSource{},
+		unbondingObserver:  &unbondingObserver{},
 	}
 }

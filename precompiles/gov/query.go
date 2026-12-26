@@ -131,7 +131,12 @@ func (p *Precompile) GetTallyResult(
 	}
 
 	queryServer := govkeeper.NewQueryServer(&p.govKeeper)
-	res, err := queryServer.TallyResult(ctx, queryTallyResultReq)
+	// Tallying an active proposal deletes its votes as it counts them. Over gRPC
+	// that state is thrown away; here it would be committed with the tx, letting
+	// anyone erase live votes (GHSA-jm8v-28c7-5pf6). Run it on a cache that is
+	// never written back.
+	queryCtx, _ := ctx.CacheContext()
+	res, err := queryServer.TallyResult(queryCtx, queryTallyResultReq)
 	if err != nil {
 		return nil, err
 	}

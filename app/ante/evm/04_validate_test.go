@@ -3,6 +3,7 @@
 package evm_test
 
 import (
+	"bytes"
 	"fmt"
 	"math/big"
 
@@ -10,11 +11,16 @@ import (
 	sdktypes "github.com/cosmos/cosmos-sdk/types"
 	errortypes "github.com/cosmos/cosmos-sdk/types/errors"
 	"github.com/cosmos/cosmos-sdk/types/tx"
+	"github.com/cosmos/gogoproto/proto"
 
 	"github.com/ethereum/go-ethereum/common"
+	ethtypes "github.com/ethereum/go-ethereum/core/types"
 
 	"github.com/atoshi-chain/atoshi/v20/app/ante/evm"
+	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/factory"
+	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/grpc"
 	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
+	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
 	"github.com/atoshi-chain/atoshi/v20/types"
 	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
 )
@@ -285,3 +291,49 @@ func (suite *EvmAnteTestSuite) TestCheckTxFee() {
 		}
 	}
 }
+
+// Nothing around the signed Ethereum payload may be padded: the signature does
+// not cover it and no gas is charged for it.
+func (suite *EvmAnteTestSuite) TestValidateTxEncoding() {
+	keyring := testkeyring.New(2)
+	nw := network.New(network.WithPreFundedAccounts(keyring.GetAllAccAddrs()...))
+	txFactory := factory.New(nw, grpc.NewIntegrationHandler(nw))
+	accessList := ethtypes.AccessList{{Address: keyring.GetAddr(1), StorageKeys: []common.Hash{{1}}}}
+
+	for name, args := range map[string]evmtypes.EvmTxArgs{
+		"legacy":      {To: ptr(keyring.GetAddr(1)), Amount: big.NewInt(1), GasLimit: 50_000, GasPrice: big.NewInt(1e10)},
+		"access list": {To: ptr(keyring.GetAddr(1)), GasLimit: 50_000, GasPrice: big.NewInt(1e10), Accesses: &accessList},
+		"dynamic fee": {To: ptr(keyring.GetAddr(1)), GasLimit: 50_000, GasFeeCap: big.NewInt(1e10), GasTipCap: big.NewInt(1), Accesses: &accessList},
+		"deployment":  {Input: []byte{0x60, 0x00}, GasLimit: 100_000, GasPrice: big.NewInt(1e10)},
+	} {
+		suite.Run(name, func() {
+			built, err := txFactory.GenerateSignedEthTx(keyring.GetPrivKey(0), args)
+			suite.Require().NoError(err)
+			bz, err := txFactory.EncodeTx(built)
+			suite.Require().NoError(err)
+			msgs := built.GetMsgs()
+			suite.Require().NoError(evm.ValidateTxEncoding(msgs, bz))
+
+			decoded := func() *tx.Tx {
+				var t tx.Tx
+				suite.Require().NoError(proto.Unmarshal(bz, &t))
+				return &t
+			}
+			for what, pad := range map[string]func(*tx.Tx){
+				"memo":           func(t *tx.Tx) { t.Body.Memo = "x" },
+				"extra fee coin": func(t *tx.Tx) { t.AuthInfo.Fee.Amount = append(t.AuthInfo.Fee.Amount, sdktypes.NewInt64Coin("zzz", 1)) },
+				"tip":            func(t *tx.Tx) { t.AuthInfo.Tip = &tx.Tip{Tipper: "x"} }, //nolint:staticcheck
+			} {
+				padded := decoded()
+				pad(padded)
+				paddedBz, err := proto.Marshal(padded)
+				suite.Require().NoError(err)
+				suite.Require().Error(evm.ValidateTxEncoding(msgs, paddedBz), what)
+			}
+			// an unknown, non-critical protobuf field (number 2047, one byte)
+			suite.Require().Error(evm.ValidateTxEncoding(msgs, append(bytes.Clone(bz), 0xfa, 0x7f, 0x01, 0x00)))
+		})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

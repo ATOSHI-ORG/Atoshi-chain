@@ -218,6 +218,9 @@ type JSONRPCConfig struct {
 	EnableIndexer bool `mapstructure:"enable-indexer"`
 	// MetricsAddress defines the metrics server to listen on
 	MetricsAddress string `mapstructure:"metrics-address"`
+	// EnableCustomJSTracers allows trace requests to supply their own JavaScript.
+	// SHOULD NOT be used on nodes that serve untrusted requests.
+	EnableCustomJSTracers bool `mapstructure:"enable-custom-js-tracers"`
 	// FixRevertGasRefundHeight defines the upgrade height for fix of revert gas refund logic when transaction reverted
 	FixRevertGasRefundHeight int64 `mapstructure:"fix-revert-gas-refund-height"`
 }
