@@ -171,6 +171,7 @@ func (k *Keeper) SetAccount(ctx sdk.Context, addr common.Address, account stated
 	if err := k.ValidateNativeContractAccountUpdate(ctx, addr, account.CodeHash, account.Balance); err != nil {
 		return err
 	}
+	k.lockPrefundedAtox(ctx, addr, account.CodeHash)
 
 	// update account
 	acct := k.accountKeeper.GetAccount(ctx, addr.Bytes())

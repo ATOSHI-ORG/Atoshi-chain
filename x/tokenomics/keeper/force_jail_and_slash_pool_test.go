@@ -76,6 +76,18 @@ func TestGovernance_ForceJailAndSpendSlashPool(t *testing.T) {
 	require.Equal(t, ctx.BlockTime().Add(3600*time.Second).UTC(), signInfo.JailedUntil.UTC())
 	require.False(t, signInfo.Tombstoned)
 
+	// A shorter or default jail must not let it out earlier, and a duration that
+	// would overflow is refused rather than ending in the past.
+	for _, seconds := range []int64{1, 1 << 62} {
+		_, err = ms.ForceJail(ctx, &types.MsgForceJail{
+			Authority: govAddr, ValidatorAddress: targetVal.OperatorAddress, JailDurationSeconds: seconds,
+		})
+		require.Equal(t, seconds == 1, err == nil)
+		again, err := app.SlashingKeeper.GetValidatorSigningInfo(ctx, consAddr)
+		require.NoError(t, err)
+		require.Equal(t, signInfo.JailedUntil, again.JailedUntil)
+	}
+
 	// Next EndBlock evicts the jailed validator from the active set.
 	_, err = app.StakingKeeper.EndBlocker(ctx)
 	require.NoError(t, err)

@@ -619,9 +619,6 @@ func NewAtoshi(
 		keys[atoxtypes.StoreKey],
 		app.AccountKeeper,
 		app.BankKeeper,
-		// Only to recognize IBC escrow accounts, which ATOX must never reach.
-		// IBCKeeper is constructed above, so this is already usable.
-		app.IBCKeeper.ChannelKeeper,
 		authtypes.NewModuleAddress(govtypes.ModuleName).String(),
 		atoshitypes.BaseDenom,
 		atoshitypes.AtoxBaseDenom,
@@ -664,6 +661,7 @@ func NewAtoshi(
 	// way after construction rather than through NewKeeper, which would be an
 	// import cycle.
 	app.TokenomicsKeeper.SetTierDispatcher(app.BridgeAdapterKeeper)
+	app.AtoxKeeper.SetBridgeQuotaKeeper(app.BridgeAdapterKeeper)
 
 	// V2 governance control surfaces: x/tokenomics msgs drive the bridge-out
 	// quota, the ATOS/ATOX contract guard and warp denom metadata. Must be set
@@ -933,6 +931,7 @@ func NewAtoshi(
 			distr.NewAppModule(appCodec, app.DistrKeeper, app.AccountKeeper, app.BankKeeper, app.StakingKeeper, app.GetSubspace(distrtypes.ModuleName)),
 			app.DistrKeeper,
 			app.StakingKeeper,
+			app.GetSubspace(distrtypes.ModuleName),
 		),
 		staking.NewAppModule(appCodec, &app.StakingKeeper, app.AccountKeeper, app.BankKeeper, app.GetSubspace(stakingtypes.ModuleName)),
 		upgrade.NewAppModule(&app.UpgradeKeeper, app.AccountKeeper.AddressCodec()),

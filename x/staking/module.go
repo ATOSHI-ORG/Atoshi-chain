@@ -89,6 +89,11 @@ func (am AppModule) RegisterServices(cfg module.Configurator) {
 	}
 }
 
+// BeginBlock delegates to the wrapped Atoshi staking keeper.
+func (am AppModule) BeginBlock(ctx context.Context) error {
+	return am.keeper.BeginBlocker(ctx)
+}
+
 // EndBlock delegates to the wrapped Atoshi staking keeper so self-bond-only
 // consensus power ranking and validator-set updates run on every block.
 func (am AppModule) EndBlock(ctx context.Context) ([]abci.ValidatorUpdate, error) {

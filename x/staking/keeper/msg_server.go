@@ -99,6 +99,9 @@ func (k msgServer) EditValidator(goCtx context.Context, msg *types.MsgEditValida
 			return nil, errorsmod.Wrapf(errortypes.ErrInvalidRequest,
 				"validator min_self_delegation must be at least %s, got %s", floor, *msg.MinSelfDelegation)
 		}
+		if err := k.checkMinSelfDelegationBacked(goCtx, msg.ValidatorAddress, *msg.MinSelfDelegation); err != nil {
+			return nil, err
+		}
 	}
 	return k.MsgServer.EditValidator(goCtx, msg)
 }

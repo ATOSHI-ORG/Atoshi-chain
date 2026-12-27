@@ -105,6 +105,12 @@ func (s MsgServer) MultiSend(goCtx context.Context, msg *banktypes.MsgMultiSend)
 		return nil, errorsmod.Wrap(sdkerrors.ErrInvalidRequest, "no outputs to send transaction")
 	}
 
+	// As in bank. Without it an output could list ATOX twice, and the fee was
+	// taken on only one of the entries.
+	if err := banktypes.ValidateInputOutputs(msg.Inputs[0], msg.Outputs); err != nil {
+		return nil, err
+	}
+
 	from, err := sdk.AccAddressFromBech32(msg.Inputs[0].Address)
 	if err != nil {
 		return nil, sdkerrors.ErrInvalidAddress.Wrapf("invalid from address: %s", err)

@@ -88,6 +88,9 @@ func (k msgServer) UpdateParams(goCtx context.Context, msg *tokenomicstypes.MsgU
 
 const (
 	defaultForceJailDuration = 24 * time.Hour
+	// maxForceJailSeconds is 100 years. Far longer values overflow time.Duration
+	// and would give a jail that ends in the past.
+	maxForceJailSeconds = 100 * 365 * 24 * 60 * 60
 )
 
 // SpendSlashPool transfers confiscated validator self-stake from slash_pool to
@@ -129,6 +132,10 @@ func (k msgServer) ForceJail(goCtx context.Context, msg *tokenomicstypes.MsgForc
 	if msg.JailDurationSeconds < 0 {
 		return nil, fmt.Errorf("jail_duration_seconds must be non-negative, got %d", msg.JailDurationSeconds)
 	}
+	if msg.JailDurationSeconds > maxForceJailSeconds {
+		return nil, fmt.Errorf("jail_duration_seconds must not exceed %d, got %d; use tombstone for a permanent ban",
+			maxForceJailSeconds, msg.JailDurationSeconds)
+	}
 
 	valAddr, err := sdk.ValAddressFromBech32(msg.ValidatorAddress)
 	if err != nil {
@@ -166,7 +173,8 @@ func (k msgServer) ForceJail(goCtx context.Context, msg *tokenomicstypes.MsgForc
 	if k.slashingKeeper != nil {
 		// Ensure ValidatorSigningInfo exists even if the validator has never
 		// entered the active set yet, so JailUntil / Tombstone cannot fail.
-		if _, err := k.slashingKeeper.GetValidatorSigningInfo(ctx, consAddr); err != nil {
+		info, err := k.slashingKeeper.GetValidatorSigningInfo(ctx, consAddr)
+		if err != nil {
 			initInfo := slashingtypes.NewValidatorSigningInfo(
 				consAddr,
 				ctx.BlockHeight(),
@@ -178,6 +186,9 @@ func (k msgServer) ForceJail(goCtx context.Context, msg *tokenomicstypes.MsgForc
 			if err := k.slashingKeeper.SetValidatorSigningInfo(ctx, consAddr, initInfo); err != nil {
 				return nil, err
 			}
+		} else if info.JailedUntil.After(jailUntil) {
+			// Never let a validator out earlier than it already would be.
+			jailUntil = info.JailedUntil
 		}
 
 		if err := k.slashingKeeper.JailUntil(ctx, consAddr, jailUntil); err != nil {

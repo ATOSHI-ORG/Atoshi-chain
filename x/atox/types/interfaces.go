@@ -3,18 +3,9 @@ package types
 import (
 	"context"
 
+	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	channeltypes "github.com/cosmos/ibc-go/v8/modules/core/04-channel/types"
 )
-
-// ChannelKeeper expected interface.
-//
-// Needed only to enumerate the escrow addresses ATOX must never reach. See
-// Keeper.SendRestriction. Optional: a nil ChannelKeeper disables the check,
-// which is what unit tests that assemble a bare keeper want.
-type ChannelKeeper interface {
-	GetAllChannels(ctx sdk.Context) []channeltypes.IdentifiedChannel
-}
 
 // AccountKeeper expected interface.
 //
@@ -41,4 +32,11 @@ type BankKeeper interface {
 	SendCoinsFromAccountToModule(ctx context.Context, sender sdk.AccAddress, module string, amt sdk.Coins) error
 	SendCoinsFromModuleToAccount(ctx context.Context, module string, recipient sdk.AccAddress, amt sdk.Coins) error
 	SendCoinsFromModuleToModule(ctx context.Context, from, to string, amt sdk.Coins) error
+}
+
+// BridgeQuotaKeeper is implemented by x/bridgeadapter.
+type BridgeQuotaKeeper interface {
+	// CreditBackedAtos lets addr bridge out amount more ATOS, for coins whose
+	// ERC20 is already on the Ethereum side.
+	CreditBackedAtos(ctx sdk.Context, addr string, amount math.Int) error
 }

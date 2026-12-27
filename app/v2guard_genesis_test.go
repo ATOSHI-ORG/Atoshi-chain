@@ -25,7 +25,10 @@ func TestV2GuardGenesis_RoundTrip(t *testing.T) {
 
 	wl := common.HexToAddress("0x2222222222222222222222222222222222222222")
 	sapp.EvmKeeper.SetNativeContractTransferRestricted(sctx, true)
+	sapp.EvmKeeper.SetAtoxContractTransferRestricted(sctx, true)
 	sapp.EvmKeeper.SetNativeContractWhitelist(sctx, wl, true)
+	locked := common.HexToAddress("0x3333333333333333333333333333333333333333")
+	sapp.EvmKeeper.SetAtoxLocked(sctx, locked)
 	require.NoError(t, sapp.StakingKeeper.SetSelfBondPowerEnabled(sctx, true))
 	sapp.BridgeAdapterKeeper.SetBridgeOutQuotaEnabled(sctx, true)
 	require.NoError(t, sapp.BridgeAdapterKeeper.SetGlobalLegacyReleaseCap(sctx, math.NewIntWithDecimal(35_000, 18)))
@@ -48,7 +51,9 @@ func TestV2GuardGenesis_RoundTrip(t *testing.T) {
 	require.NoError(t, dapp.InitV2GuardGenesis(dctx, gs))
 
 	require.True(t, dapp.EvmKeeper.IsNativeContractTransferRestricted(dctx))
+	require.True(t, dapp.EvmKeeper.IsAtoxContractTransferRestricted(dctx))
 	require.True(t, dapp.EvmKeeper.IsNativeContractWhitelisted(dctx, wl))
+	require.True(t, dapp.EvmKeeper.IsAtoxLocked(dctx, locked))
 	require.True(t, dapp.StakingKeeper.IsSelfBondPowerEnabled(dctx))
 	require.True(t, dapp.BridgeAdapterKeeper.IsBridgeOutQuotaEnabled(dctx))
 	require.Equal(t, math.NewIntWithDecimal(35_000, 18), dapp.BridgeAdapterKeeper.GetGlobalLegacyReleaseCap(dctx))

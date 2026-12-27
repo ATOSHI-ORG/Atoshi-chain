@@ -4,20 +4,22 @@
 package ante
 
 import (
-	sdk "github.com/cosmos/cosmos-sdk/types"
 	evmante "github.com/atoshi-chain/atoshi/v20/app/ante/evm"
+	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
 func newMonoEVMAnteHandler(options HandlerOptions) sdk.AnteHandler {
-	return sdk.ChainAnteDecorators(
-		evmante.NewMonoDecorator(
-			options.AccountKeeper,
-			options.BankKeeper,
-			options.FeeMarketKeeper,
-			options.EvmKeeper,
-			options.DistributionKeeper,
-			options.StakingKeeper,
-			options.MaxTxGasWanted,
-		),
+	mono := evmante.NewMonoDecorator(
+		options.AccountKeeper,
+		options.BankKeeper,
+		options.FeeMarketKeeper,
+		options.EvmKeeper,
+		options.DistributionKeeper,
+		options.StakingKeeper,
+		options.MaxTxGasWanted,
 	)
+	if options.EnergyKeeper != nil {
+		mono = mono.WithEnergyKeeper(options.EnergyKeeper)
+	}
+	return sdk.ChainAnteDecorators(mono)
 }

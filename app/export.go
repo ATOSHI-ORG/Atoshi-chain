@@ -91,12 +91,23 @@ func (app *Atoshi) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []
 
 	/* Handle fee distribution state. */
 
+	// Errors inside an iterator callback stop the walk but are not returned by it.
+	var iterErr error
+
 	// withdraw all validator commission
 	if err := app.StakingKeeper.IterateValidators(ctx, func(_ int64, val stakingtypes.ValidatorI) (stop bool) {
-		_, _ = app.DistrKeeper.WithdrawValidatorCommission(ctx, sdk.ValAddress(val.GetOperator()))
+		valAddr, err := app.StakingKeeper.ValidatorAddressCodec().StringToBytes(val.GetOperator())
+		if err != nil {
+			iterErr = err
+			return true
+		}
+		_, _ = app.DistrKeeper.WithdrawValidatorCommission(ctx, valAddr)
 		return false
 	}); err != nil {
 		return err
+	}
+	if iterErr != nil {
+		return iterErr
 	}
 
 	// withdraw all delegator rewards
@@ -129,27 +140,14 @@ func (app *Atoshi) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []
 
 	// reinitialize all validators
 	err = app.StakingKeeper.IterateValidators(ctx, func(_ int64, val stakingtypes.ValidatorI) (stop bool) {
-		// donate any unwithdrawn outstanding reward fraction tokens to the community pool
-		scraps, err := app.DistrKeeper.GetValidatorOutstandingRewardsCoins(ctx, sdk.ValAddress(val.GetOperator()))
-		if err != nil {
-			return true
-		}
-		feePool, err := app.DistrKeeper.FeePool.Get(ctx)
-		if err != nil {
-			return true
-		}
-		feePool.CommunityPool = feePool.CommunityPool.Add(scraps...)
-		err = app.DistrKeeper.FeePool.Set(ctx, feePool)
-		if err != nil {
-			return true
-		}
-
-		err = app.DistrKeeper.Hooks().AfterValidatorCreated(ctx, sdk.ValAddress(val.GetOperator()))
-		// this lets us stop in case there's an error
-		return err != nil
+		iterErr = app.resetValidatorDistribution(ctx, val.GetOperator())
+		return iterErr != nil
 	})
 	if err != nil {
 		return err
+	}
+	if iterErr != nil {
+		return iterErr
 	}
 
 	// reinitialize all delegations
@@ -178,7 +176,6 @@ func (app *Atoshi) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []
 	/* Handle staking state. */
 
 	// iterate through redelegations, reset creation height
-	var iterErr error
 	if err := app.StakingKeeper.IterateRedelegations(ctx, func(_ int64, red stakingtypes.Redelegation) (stop bool) {
 		for i := range red.Entries {
 			red.Entries[i].CreationHeight = 0
@@ -219,7 +216,7 @@ func (app *Atoshi) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []
 	counter := int16(0)
 
 	for ; iter.Valid(); iter.Next() {
-		addr := sdk.ValAddress(iter.Key()[1:])
+		addr := sdk.ValAddress(stakingtypes.AddressFromValidatorsKey(iter.Key()))
 		validator, err := app.StakingKeeper.GetValidator(ctx, addr)
 		if err != nil {
 			return fmt.Errorf("expected validator %s not found. Error: %w", addr, err)
@@ -265,6 +262,28 @@ func (app *Atoshi) prepForZeroHeightGenesis(ctx sdk.Context, jailAllowedAddrs []
 	}
 
 	return nil
+}
+
+// resetValidatorDistribution gives a validator's undistributed reward fractions
+// to the community pool and starts its distribution records afresh.
+func (app *Atoshi) resetValidatorDistribution(ctx sdk.Context, operator string) error {
+	valAddr, err := app.StakingKeeper.ValidatorAddressCodec().StringToBytes(operator)
+	if err != nil {
+		return err
+	}
+	scraps, err := app.DistrKeeper.GetValidatorOutstandingRewardsCoins(ctx, valAddr)
+	if err != nil {
+		return err
+	}
+	feePool, err := app.DistrKeeper.FeePool.Get(ctx)
+	if err != nil {
+		return err
+	}
+	feePool.CommunityPool = feePool.CommunityPool.Add(scraps...)
+	if err := app.DistrKeeper.FeePool.Set(ctx, feePool); err != nil {
+		return err
+	}
+	return app.DistrKeeper.Hooks().AfterValidatorCreated(ctx, valAddr)
 }
 
 // writeValidators exports the last validator set. When self-bond consensus power

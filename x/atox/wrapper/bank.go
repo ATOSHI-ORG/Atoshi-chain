@@ -5,8 +5,10 @@ package wrapper
 import (
 	"context"
 
+	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	bankkeeper "github.com/cosmos/cosmos-sdk/x/bank/keeper"
 
 	"github.com/atoshi-chain/atoshi/v20/x/atox/types"
@@ -95,6 +97,11 @@ func ChargeInclusiveFee(
 		SendBank
 		atox AtoxKeeper
 	}{bank, atox}
+
+	// AmountOf below is only right for a sorted set without duplicates.
+	if !amt.IsValid() {
+		return errorsmod.Wrap(sdkerrors.ErrInvalidCoins, amt.String())
+	}
 
 	denom := b.atox.AtoxDenom()
 	moved := amt.AmountOf(denom)

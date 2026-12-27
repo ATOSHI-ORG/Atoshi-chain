@@ -286,6 +286,14 @@ func (k Keeper) PayoutPending(
 		return math.ZeroInt(), err
 	}
 
+	// The pool is only ever filled once the matching ERC20 has been released on
+	// Ethereum, so these coins may leave without using the legacy allowance.
+	if bq := k.quota.BridgeQuotaKeeper; bq != nil {
+		if err := bq.CreditBackedAtos(ctx, addr.String(), amount); err != nil {
+			return math.ZeroInt(), err
+		}
+	}
+
 	acct.Pending = math.ZeroInt()
 	acct.TotalClaimed = acct.TotalClaimed.Add(amount)
 	if err := k.SetAtoxAccount(ctx, acct); err != nil {

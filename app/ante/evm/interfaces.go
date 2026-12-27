@@ -13,6 +13,8 @@ import (
 	"github.com/atoshi-chain/atoshi/v20/x/evm/core/vm"
 
 	"github.com/atoshi-chain/atoshi/v20/x/evm/statedb"
+	energykeeper "github.com/atoshi-chain/atoshi/v20/x/energy/keeper"
+	energytypes "github.com/atoshi-chain/atoshi/v20/x/energy/types"
 	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
 	feemarkettypes "github.com/atoshi-chain/atoshi/v20/x/feemarket/types"
 )
@@ -33,6 +35,12 @@ type EVMKeeper interface { //nolint: revive
 	// GetMinGasPrice returns the MinGasPrice param from the fee market module
 	// adapted according to the evm denom decimals
 	GetMinGasPrice(ctx sdk.Context) math.LegacyDec
+}
+
+// EnergyKeeper is the part of x/energy that pays for ERC-20 transfers.
+type EnergyKeeper interface {
+	GetParams(ctx sdk.Context) energytypes.Params
+	Consume(ctx sdk.Context, signer sdk.AccAddress, gasNeeded uint64, isDeploy bool, msgTypeUrls []string) (energykeeper.ConsumeResult, error)
 }
 
 type FeeMarketKeeper interface {

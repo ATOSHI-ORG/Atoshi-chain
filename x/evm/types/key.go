@@ -31,6 +31,8 @@ const (
 	prefixCodeHash
 	prefixNativeContractGuardEnabled
 	prefixNativeContractWhitelist
+	prefixAtoxContractGuardEnabled
+	prefixAtoxLockedContract
 )
 
 // prefix bytes for the EVM transient store
@@ -43,12 +45,14 @@ const (
 
 // KVStore key prefixes
 var (
-	KeyPrefixCode                        = []byte{prefixCode}
-	KeyPrefixStorage                     = []byte{prefixStorage}
-	KeyPrefixParams                      = []byte{prefixParams}
-	KeyPrefixCodeHash                    = []byte{prefixCodeHash}
-	KeyPrefixNativeContractGuardEnabled  = []byte{prefixNativeContractGuardEnabled}
-	KeyPrefixNativeContractWhitelist     = []byte{prefixNativeContractWhitelist}
+	KeyPrefixCode                       = []byte{prefixCode}
+	KeyPrefixStorage                    = []byte{prefixStorage}
+	KeyPrefixParams                     = []byte{prefixParams}
+	KeyPrefixCodeHash                   = []byte{prefixCodeHash}
+	KeyPrefixNativeContractGuardEnabled = []byte{prefixNativeContractGuardEnabled}
+	KeyPrefixNativeContractWhitelist    = []byte{prefixNativeContractWhitelist}
+	KeyPrefixAtoxContractGuardEnabled   = []byte{prefixAtoxContractGuardEnabled}
+	KeyPrefixAtoxLockedContract         = []byte{prefixAtoxLockedContract}
 )
 
 // Transient Store key prefixes
@@ -68,3 +72,9 @@ func AddressStoragePrefix(address common.Address) []byte {
 func StateKey(address common.Address, key []byte) []byte {
 	return append(AddressStoragePrefix(address), key...)
 }
+
+type contextKey string
+
+// ContextKeyEnergyGas holds the gas (uint64) of the current tx that energy paid
+// for. It is set by the AnteHandler and read when unused gas is refunded.
+const ContextKeyEnergyGas = contextKey("energy_gas")

@@ -19,10 +19,21 @@ type Keeper struct {
 	storeKey      storetypes.StoreKey
 	accountKeeper types.AccountKeeper
 	bankKeeper    types.BankKeeper
-	channelKeeper types.ChannelKeeper // may be nil; see SendRestriction
 	authority     string
 	baseDenom     string // ATOS, paid out of the exchange pool
 	atoxDenom     string // ATOX, the token that accrues the claim
+
+	// quota lives behind a pointer: app.go hands out copies of this keeper
+	// before x/bridgeadapter, which provides it, exists.
+	quota *quotaCreditor
+}
+
+type quotaCreditor struct{ types.BridgeQuotaKeeper }
+
+// SetBridgeQuotaKeeper wires x/bridgeadapter in, so ATOS paid out for ATOX can
+// be bridged out. Called once from app.go.
+func (k Keeper) SetBridgeQuotaKeeper(bq types.BridgeQuotaKeeper) {
+	k.quota.BridgeQuotaKeeper = bq
 }
 
 func NewKeeper(
@@ -30,7 +41,6 @@ func NewKeeper(
 	storeKey storetypes.StoreKey,
 	ak types.AccountKeeper,
 	bk types.BankKeeper,
-	ck types.ChannelKeeper,
 	authority string,
 	baseDenom string,
 	atoxDenom string,
@@ -43,10 +53,10 @@ func NewKeeper(
 		storeKey:      storeKey,
 		accountKeeper: ak,
 		bankKeeper:    bk,
-		channelKeeper: ck,
 		authority:     authority,
 		baseDenom:     baseDenom,
 		atoxDenom:     atoxDenom,
+		quota:         &quotaCreditor{},
 	}
 }
 

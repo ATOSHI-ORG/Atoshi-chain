@@ -342,10 +342,8 @@ func (k Keeper) handleAssetTransfer(ctx sdk.Context, message util.HyperlaneMessa
 
 	// Credit 1:1 FreeQuota when V2 quota enforcement is active so newly
 	// bridged-in V2 ATOS is always 100% freely exitable.
-	if k.IsBridgeOutQuotaEnabled(ctx) {
-		if err := k.CreditFreeQuota(ctx, recipient.String(), atosAmount); err != nil {
-			return err
-		}
+	if err := k.CreditBackedAtos(ctx, recipient.String(), atosAmount); err != nil {
+		return err
 	}
 
 	state := k.GetReceiptState(ctx)

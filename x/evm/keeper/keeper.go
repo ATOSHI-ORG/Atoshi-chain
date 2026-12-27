@@ -48,6 +48,9 @@ type Keeper struct {
 	// proper decimal representation.
 	bankWrapper types.BankWrapper
 
+	// bankKeeper reads coins other than the EVM one, which bankWrapper panics on.
+	bankKeeper types.BankKeeper
+
 	// access historical headers for EVM state transition execution
 	stakingKeeper types.StakingKeeper
 	// fetch EIP1559 base fee and parameters
@@ -99,6 +102,7 @@ func NewKeeper(
 		authority:        authority,
 		accountKeeper:    ak,
 		bankWrapper:      bankWrapper,
+		bankKeeper:       bankKeeper,
 		stakingKeeper:    sk,
 		feeMarketWrapper: feeMarketWrapper,
 		storeKey:         storeKey,

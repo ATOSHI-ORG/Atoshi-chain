@@ -5,8 +5,6 @@ import (
 	"fmt"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
-	govtypes "github.com/cosmos/cosmos-sdk/x/gov/types"
-	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	"github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types"
 )
@@ -60,8 +58,6 @@ func (m msgServer) SetValidatorAdmissions(goCtx context.Context, msg *types.MsgS
 	if err := m.requireEffectiveValidator(ctx); err != nil {
 		return nil, err
 	}
-	_ = govtypes.ModuleName
-	_ = stakingtypes.ErrNoValidatorFound
 	return &types.MsgSetValidatorAdmissionsResponse{}, nil
 }
 

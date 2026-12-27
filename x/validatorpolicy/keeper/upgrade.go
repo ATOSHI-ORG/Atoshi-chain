@@ -28,16 +28,33 @@ func (k Keeper) ApplyUpgradeAdmissions(ctx context.Context, chainID string) erro
 	}
 
 	admitted := make(map[string]struct{}, len(operators))
+	canProduce := false
 	for _, operator := range operators {
 		addr, err := sdk.ValAddressFromBech32(operator)
 		if err != nil {
 			return fmt.Errorf("invalid admission address %s: %w", operator, err)
 		}
-		if _, err := k.staking.GetValidator(ctx, addr); err != nil {
+		if _, dup := admitted[addr.String()]; dup {
+			return fmt.Errorf("admission address %s is listed twice", operator)
+		}
+		validator, err := k.staking.GetValidator(ctx, addr)
+		if err != nil {
 			return fmt.Errorf("admission address %s has no validator: %w", operator, err)
+		}
+		if !validator.Jailed {
+			power, err := k.selfBond.SelfBondConsensusPower(ctx, validator)
+			if err != nil {
+				return err
+			}
+			canProduce = canProduce || power > 0
 		}
 		k.SetAdmission(ctx, addr, sdkCtx.BlockHeight())
 		admitted[addr.String()] = struct{}{}
+	}
+
+	// Everyone else is jailed below, and CometBFT cannot run on an empty set.
+	if !canProduce {
+		return fmt.Errorf("no listed validator is unjailed with self-stake; the chain would have no block producer")
 	}
 
 	validators, err := k.staking.GetAllValidators(ctx)

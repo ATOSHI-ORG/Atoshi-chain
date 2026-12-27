@@ -284,7 +284,68 @@ func (k Keeper) CheckSelfStakeIncrease(ctx context.Context, delegator sdk.AccAdd
 	if err != nil {
 		return err
 	}
-	return k.CheckSelfStakeCap(ctx, validator.GetOperator(), current.Add(added))
+	// A slashed validator has to get back to its min_self_delegation before it can
+	// unjail, and that minimum can never be lowered. EditValidator keeps the
+	// minimum at or below the self-stake, so this only restores what was there.
+	newSelf := current.Add(added)
+	if newSelf.LTE(validator.MinSelfDelegation) {
+		return nil
+	}
+	return k.CheckSelfStakeCap(ctx, validator.GetOperator(), newSelf)
+}
+
+// checkMinSelfDelegationBacked rejects a min_self_delegation above the
+// validator's own stake. The SDK compares it with the total stake, delegations
+// included, and CheckSelfStakeIncrease lets a validator top up to its minimum.
+func (k Keeper) checkMinSelfDelegationBacked(ctx context.Context, operator string, minimum math.Int) error {
+	if !k.IsSelfStakePolicyEnabled(ctx) {
+		return nil
+	}
+	valAddr, err := k.ValidatorAddressCodec().StringToBytes(operator)
+	if err != nil {
+		return errorsmod.Wrap(errortypes.ErrInvalidAddress, fmt.Sprintf("invalid validator address. %s", err))
+	}
+	validator, err := k.GetValidator(ctx, valAddr)
+	if err != nil {
+		return err
+	}
+	self, err := k.SelfBondTokens(ctx, validator)
+	if err != nil {
+		return err
+	}
+	if minimum.GT(self) {
+		return errorsmod.Wrapf(errortypes.ErrInvalidRequest,
+			"min_self_delegation %s is above the validator's self-stake %s", minimum, self)
+	}
+	return nil
+}
+
+// LowerUnbackedMinSelfDelegations brings every min_self_delegation down to the
+// validator's self-stake, but not below the chain-wide floor. Run once when the
+// policy is turned on, for minimums set before EditValidator checked them.
+func (k Keeper) LowerUnbackedMinSelfDelegations(ctx sdk.Context) error {
+	validators, err := k.GetAllValidators(ctx)
+	if err != nil {
+		return err
+	}
+	for _, validator := range validators {
+		limit, err := k.SelfBondTokens(ctx, validator)
+		if err != nil {
+			return err
+		}
+		if floor := k.minSelfDelegationFloor(ctx); !floor.IsNil() {
+			limit = math.MaxInt(limit, floor)
+		}
+		limit = math.MaxInt(limit, math.OneInt())
+		if validator.MinSelfDelegation.LTE(limit) {
+			continue
+		}
+		validator.MinSelfDelegation = limit
+		if err := k.SetValidator(ctx, validator); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // CheckCreateValidatorSelfStake applies the cap to a new validator whose

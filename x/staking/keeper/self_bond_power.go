@@ -80,6 +80,37 @@ func (k Keeper) SelfBondConsensusPower(ctx context.Context, validator types.Vali
 	return sdk.TokensToConsensusPower(selfTokens, k.PowerReduction(ctx)), nil
 }
 
+// BeginBlocker records historical info like the SDK does, but survives an upgrade
+// that lowered max_validators below the number of active validators earlier in
+// the same block. The set only shrinks in EndBlock, and until then the SDK panics
+// on finding more validators than the limit. The limit is raised for this read.
+func (k Keeper) BeginBlocker(ctx context.Context) error {
+	params, err := k.GetParams(ctx)
+	if err != nil {
+		return err
+	}
+	active := uint32(0)
+	if err := k.IterateLastValidatorPowers(ctx, func(sdk.ValAddress, int64) bool {
+		active++
+		return false
+	}); err != nil {
+		return err
+	}
+	if active <= params.MaxValidators {
+		return k.Keeper.BeginBlocker(ctx)
+	}
+
+	raised := params
+	raised.MaxValidators = active
+	if err := k.SetParams(ctx, raised); err != nil {
+		return err
+	}
+	if err := k.Keeper.BeginBlocker(ctx); err != nil {
+		return err
+	}
+	return k.SetParams(ctx, params)
+}
+
 // EndBlocker runs at the end of every block. When self-bond consensus power is
 // enabled it executes Atoshi's self-bond validator-set selection; otherwise it
 // delegates directly to the stock Cosmos SDK EndBlocker.

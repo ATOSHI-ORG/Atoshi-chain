@@ -5,9 +5,9 @@
 // TxEnergy / DeployEnergy first and only charges the remaining gas
 // (the "shortfall") in ATOS through the standard fee path.
 //
-// Scope (v1): Cosmos chain only. The EVM chain's MonoDecorator does
-// its own gas accounting and is intentionally NOT modified — adding
-// energy support there is a separate, larger workstream.
+// Scope: Cosmos txs. Of the Ethereum txs only plain ERC-20 transfers can use
+// energy, when Params.EvmErc20TransferEnabled is on; that is handled in
+// app/ante/evm/13_energy.go and shares the PostHandler refund below.
 package ante
 
 import (

@@ -12,8 +12,6 @@ import (
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	distrtypes "github.com/cosmos/cosmos-sdk/x/distribution/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
-	transfertypes "github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
-	channeltypes "github.com/cosmos/ibc-go/v8/modules/core/04-channel/types"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/crypto"
 	"github.com/stretchr/testify/require"
@@ -60,11 +58,9 @@ func createValidator(t *testing.T, a *app.Atoshi, ctx sdk.Context, op sdk.AccAdd
 // A validator operator whose withdraw address cannot be paid must not make
 // slashing fail: an error there is an error in BeginBlock, which halts the chain.
 func TestSlashingSurvivesUnpayableWithdrawAddress(t *testing.T) {
-	escrow := transfertypes.GetEscrowAddress(transfertypes.PortID, "channel-0")
 	contract := sdk.AccAddress(common.HexToAddress("0x00000000000000000000000000000000000c0de1").Bytes())
 
 	for name, withdrawTo := range map[string]sdk.AccAddress{
-		"IBC escrow refuses ATOX":               escrow,
 		"contract refuses ATOX under the guard": contract,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -75,16 +71,12 @@ func TestSlashingSurvivesUnpayableWithdrawAddress(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, runMsg(a, ctx, stakingtypes.NewMsgDelegate(del.String(), valAddr.String(), sdk.NewCoin(denom, atos(100)))))
 
-			a.IBCKeeper.ChannelKeeper.SetChannel(ctx, transfertypes.PortID, "channel-0", channeltypes.Channel{
-				State: channeltypes.OPEN, Ordering: channeltypes.UNORDERED,
-				Counterparty: channeltypes.NewCounterparty(transfertypes.PortID, "channel-0"), ConnectionHops: []string{"connection-0"}, Version: transfertypes.Version,
-			})
 			code := []byte{0x60, 0x00}
 			acct := statedb.NewEmptyAccount()
 			acct.CodeHash = crypto.Keccak256(code)
 			require.NoError(t, a.EvmKeeper.SetAccount(ctx, common.BytesToAddress(contract), *acct))
 			a.EvmKeeper.SetCode(ctx, acct.CodeHash, code)
-			a.EvmKeeper.SetNativeContractTransferRestricted(ctx, true)
+			a.EvmKeeper.SetAtoxContractTransferRestricted(ctx, true)
 			require.NoError(t, runMsg(a, ctx, distrtypes.NewMsgSetWithdrawAddress(op, withdrawTo)))
 
 			later := ctx.WithBlockHeight(ctx.BlockHeight() + 2).WithBlockTime(ctx.BlockTime().Add(time.Second))
@@ -216,6 +208,7 @@ func TestUpgradeV21_2_StateFixes(t *testing.T) {
 	for _, v := range vals {
 		operators = append(operators, v.OperatorAddress)
 	}
+	selfBondAll(t, a, ctx, denom)
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
 
 	require.True(t, a.UpgradeKeeper.HasHandler(v21_2.UpgradeName))

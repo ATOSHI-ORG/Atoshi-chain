@@ -77,6 +77,11 @@ message Params {
   // duration_seconds > this value are rejected. Zero here means "no cap
   // enforced" (pre-upgrade state compat).
   int64 max_delegation_duration_seconds = 12;
+
+  // evm_erc20_transfer_enabled lets energy pay the gas of plain ERC-20
+  // transfers sent as Ethereum transactions. Off by default, and off for
+  // Params state written before this field existed.
+  bool evm_erc20_transfer_enabled = 13;
 }
 
 // EnergyAccount tracks a single account's accrued energy and delegation

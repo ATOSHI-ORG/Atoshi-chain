@@ -18,8 +18,9 @@ var quotaEnabledMarker = []byte{0x01}
 //   - SnapshotDebt: total historical legacy debt recorded for this address at
 //     the V2 relaunch snapshot (immutable baseline).
 //   - LegacyClaimed: cumulative legacy ATOS already bridged out by this address.
-//   - FreeQuota: unused bridge-out quota earned 1:1 from NEW V2 ATOS bridged IN
-//     from Ethereum after launch (always 100% freely exitable).
+//   - FreeQuota: unused bridge-out quota earned 1:1 from ATOS whose ERC20 is
+//     already on the Ethereum side: V2 ATOS bridged IN after launch, and ATOS
+//     paid out for ATOX (always 100% freely exitable).
 //
 // Available bridge-out quota at any block is computed in O(1):
 //
@@ -142,6 +143,16 @@ func (k Keeper) CreditFreeQuota(ctx sdk.Context, addr string, amount math.Int) e
 	q := k.GetAddressQuota(ctx, addr)
 	q.FreeQuota = q.FreeQuota.Add(amount)
 	return k.SetAddressQuota(ctx, addr, q)
+}
+
+// CreditBackedAtos is CreditFreeQuota while quota enforcement is on, and nothing
+// otherwise: with it off bridging out consumes no quota either, so crediting
+// would leave allowances behind for coins that have already left.
+func (k Keeper) CreditBackedAtos(ctx sdk.Context, addr string, amount math.Int) error {
+	if !k.IsBridgeOutQuotaEnabled(ctx) {
+		return nil
+	}
+	return k.CreditFreeQuota(ctx, addr, amount)
 }
 
 // IterateAddressQuotas walks every stored address quota record in store order.

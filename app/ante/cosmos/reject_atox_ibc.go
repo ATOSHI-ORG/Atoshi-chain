@@ -43,17 +43,9 @@ const maxNestedAtoxMsgs = 7
 // a channel is permissionless, though, which is why this cannot wait for
 // someone to decide to open one.
 //
-// Placed in the ante chain rather than in the send restriction because
-// MsgTransfer is the only way ATOX can reach an escrow, and matching on the
-// message is exact -- the alternative, recognising escrow addresses from the
-// bank hook, means enumerating every open channel on every ATOX transfer.
-//
-// The ante chain has one hole, and it is not this decorator's to plug: the ICA
-// host executes a counterparty's messages straight through the Msg router,
-// skipping every decorator here. v20.4 closes that separately by switching the
-// host off; see app/upgrades/v20_4. If it is ever switched back on, its
-// allow_messages list must exclude MsgTransfer or this decorator is bypassable
-// from any chain that opens an ICA channel.
+// This is an early refusal with a clear message, matching the exact denom only.
+// The rule itself is enforced in x/ibc/transfer's Transfer, which also sees
+// aliases such as erc20/liao and callers that never pass the ante chain.
 type RejectAtoxIBCDecorator struct {
 	// AtoxDenom is the base denom to refuse. Injected rather than imported so
 	// this package keeps no dependency on x/atox.

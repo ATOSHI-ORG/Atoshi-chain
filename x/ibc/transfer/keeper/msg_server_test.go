@@ -14,6 +14,7 @@ import (
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	testutils "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/utils"
 	evmostypes "github.com/atoshi-chain/atoshi/v20/types"
+	erc20types "github.com/atoshi-chain/atoshi/v20/x/erc20/types"
 	"github.com/atoshi-chain/atoshi/v20/x/ibc/transfer/keeper"
 	"github.com/stretchr/testify/mock"
 )
@@ -38,10 +39,40 @@ func (suite *KeeperTestSuite) TestTransfer() {
 		{
 			"pass - no token pair",
 			func() *types.MsgTransfer {
-				transferMsg := types.NewMsgTransfer("transfer", "channel-0", sdk.NewCoin(evmostypes.BaseDenom, math.NewInt(10)), sender.AccAddr.String(), "", timeoutHeight, 0, "")
-				return transferMsg
+				coins := sdk.NewCoins(sdk.NewCoin("uother", math.NewInt(10)))
+				suite.Require().NoError(suite.network.App.BankKeeper.MintCoins(ctx, erc20types.ModuleName, coins))
+				suite.Require().NoError(suite.network.App.BankKeeper.SendCoinsFromModuleToAccount(ctx, erc20types.ModuleName, sender.AccAddr, coins))
+				return types.NewMsgTransfer("transfer", "channel-0", coins[0], sender.AccAddr.String(), "", timeoutHeight, 0, "")
 			},
 			true,
+		},
+		{
+			"error - ATOS",
+			func() *types.MsgTransfer {
+				return types.NewMsgTransfer("transfer", "channel-0", sdk.NewCoin(evmostypes.BaseDenom, math.NewInt(10)), sender.AccAddr.String(), "", timeoutHeight, 0, "")
+			},
+			false,
+		},
+		{
+			"error - ATOX",
+			func() *types.MsgTransfer {
+				return types.NewMsgTransfer("transfer", "channel-0", sdk.NewCoin(evmostypes.AtoxBaseDenom, math.NewInt(10)), sender.AccAddr.String(), "", timeoutHeight, 0, "")
+			},
+			false,
+		},
+		{
+			"error - ATOS under its erc20 alias",
+			func() *types.MsgTransfer {
+				return types.NewMsgTransfer("transfer", "channel-0", sdk.NewCoin("erc20/"+evmostypes.BaseDenom, math.NewInt(10)), sender.AccAddr.String(), "", timeoutHeight, 0, "")
+			},
+			false,
+		},
+		{
+			"error - ATOX under its erc20 alias",
+			func() *types.MsgTransfer {
+				return types.NewMsgTransfer("transfer", "channel-0", sdk.NewCoin("erc20/"+evmostypes.AtoxBaseDenom, math.NewInt(10)), sender.AccAddr.String(), "", timeoutHeight, 0, "")
+			},
+			false,
 		},
 		{
 			"error - invalid sender",

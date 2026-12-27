@@ -13,11 +13,13 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"time"
 
 	"github.com/cosmos/cosmos-sdk/client"
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 	"github.com/pkg/errors"
+	"golang.org/x/net/netutil"
 
 	"github.com/ethereum/go-ethereum/common"
 	ethtypes "github.com/ethereum/go-ethereum/core/types"
@@ -34,6 +36,13 @@ import (
 	"github.com/atoshi-chain/atoshi/v20/rpc/types"
 	"github.com/atoshi-chain/atoshi/v20/server/config"
 	evmtypes "github.com/atoshi-chain/atoshi/v20/x/evm/types"
+)
+
+const (
+	// maxWSMessageBytes matches the HTTP server's body limit.
+	maxWSMessageBytes = 5 * 1024 * 1024
+	// maxWSSubscriptions bounds what one connection can make the node keep open.
+	maxWSSubscriptions = 100
 )
 
 type WebsocketsServer interface {
@@ -75,6 +84,7 @@ type websocketsServer struct {
 	keyFile  string
 	api      *pubSubAPI
 	logger   log.Logger
+	maxConns int // 0 means unlimited
 }
 
 func NewWebsocketsServer(clientCtx client.Context, logger log.Logger, tmWSClient *rpcclient.WSClient, cfg *config.Config) WebsocketsServer {
@@ -88,6 +98,7 @@ func NewWebsocketsServer(clientCtx client.Context, logger log.Logger, tmWSClient
 		keyFile:  cfg.TLS.KeyPath,
 		api:      newPubSubAPI(clientCtx, logger, tmWSClient),
 		logger:   logger,
+		maxConns: cfg.JSONRPC.MaxOpenConnections,
 	}
 }
 
@@ -96,13 +107,20 @@ func (s *websocketsServer) Start() {
 	ws.Handle("/", s)
 
 	go func() {
-		var err error
+		ln, err := net.Listen("tcp", s.wsAddr)
+		if err != nil {
+			s.logger.Error("failed to listen for WS", "error", err.Error())
+			return
+		}
+		if s.maxConns > 0 {
+			ln = netutil.LimitListener(ln, s.maxConns)
+		}
+		// Only the handshake is bounded: a connection may stay open and idle.
+		srv := &http.Server{Handler: ws, ReadHeaderTimeout: 10 * time.Second}
 		if s.certFile == "" || s.keyFile == "" {
-			//#nosec G114 -- http functions have no support for timeouts
-			err = http.ListenAndServe(s.wsAddr, ws)
+			err = srv.Serve(ln)
 		} else {
-			//#nosec G114 -- http functions have no support for timeouts
-			err = http.ListenAndServeTLS(s.wsAddr, s.certFile, s.keyFile, ws)
+			err = srv.ServeTLS(ln, s.certFile, s.keyFile)
 		}
 
 		if err != nil {
@@ -128,6 +146,7 @@ func (s *websocketsServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	conn.SetReadLimit(maxWSMessageBytes)
 	s.readLoop(&wsConn{
 		mux:  new(sync.Mutex),
 		conn: conn,
@@ -236,6 +255,11 @@ func (s *websocketsServer) readLoop(wsConn *wsConn) {
 		case "eth_subscribe":
 			params, ok := s.getParamsAndCheckValid(msg, wsConn)
 			if !ok {
+				continue
+			}
+
+			if len(subscriptions) >= maxWSSubscriptions {
+				s.sendErrResponse(wsConn, "too many subscriptions on this connection")
 				continue
 			}
 

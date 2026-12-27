@@ -63,6 +63,7 @@ func TestGovernance_V2Controls(t *testing.T) {
 	_, err = ms.SetNativeContractGuard(ctx, &types.MsgSetNativeContractGuard{Authority: gov, Enabled: true, AddWhitelist: []string{official}})
 	require.NoError(t, err)
 	require.True(t, app.EvmKeeper.IsNativeContractTransferRestricted(ctx))
+	require.True(t, app.EvmKeeper.IsAtoxContractTransferRestricted(ctx))
 	require.True(t, app.EvmKeeper.IsNativeContractWhitelisted(ctx, common.HexToAddress(official)))
 	_, err = ms.SetNativeContractGuard(ctx, &types.MsgSetNativeContractGuard{Authority: gov, Enabled: true, RemoveWhitelist: []string{official}})
 	require.NoError(t, err)

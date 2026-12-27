@@ -8,16 +8,36 @@ import (
 	"cosmossdk.io/store/prefix"
 	storetypes "cosmossdk.io/store/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	"github.com/ethereum/go-ethereum/common"
 
 	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
+	atoxtypes "github.com/atoshi-chain/atoshi/v20/x/atox/types"
 	"github.com/atoshi-chain/atoshi/v20/x/evm/types"
 )
 
 var nativeGuardTrue = []byte{0x01}
 
+// IsAtoxContractTransferRestricted reports whether ATOX is kept out of
+// non-whitelisted contracts. Unlike the guard below it leaves ATOS alone, so
+// ATOS can be traded in DEX pools.
+func (k *Keeper) IsAtoxContractTransferRestricted(ctx sdk.Context) bool {
+	bz := ctx.KVStore(k.storeKey).Get(types.KeyPrefixAtoxContractGuardEnabled)
+	return len(bz) > 0 && bz[0] == 1
+}
+
+// SetAtoxContractTransferRestricted enables or disables the ATOX-only guard.
+func (k *Keeper) SetAtoxContractTransferRestricted(ctx sdk.Context, restricted bool) {
+	store := ctx.KVStore(k.storeKey)
+	if restricted {
+		store.Set(types.KeyPrefixAtoxContractGuardEnabled, nativeGuardTrue)
+	} else {
+		store.Delete(types.KeyPrefixAtoxContractGuardEnabled)
+	}
+}
+
 // IsNativeContractTransferRestricted reports whether the protocol-level guard
-// blocking native ATOS from entering non-whitelisted smart contracts is active.
+// blocking native ATOS (and ATOX) from entering non-whitelisted smart contracts is active.
 func (k *Keeper) IsNativeContractTransferRestricted(ctx sdk.Context) bool {
 	bz := ctx.KVStore(k.storeKey).Get(types.KeyPrefixNativeContractGuardEnabled)
 	return len(bz) > 0 && bz[0] == 1
@@ -67,6 +87,59 @@ func (k *Keeper) IterateNativeContractWhitelist(ctx sdk.Context, cb func(addr co
 			return
 		}
 	}
+}
+
+// IsAtoxLocked reports whether addr was deployed onto an address that already
+// held ATOX while ATOX was barred from contracts.
+func (k *Keeper) IsAtoxLocked(ctx sdk.Context, addr common.Address) bool {
+	return prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefixAtoxLockedContract).Has(addr.Bytes())
+}
+
+// SetAtoxLocked marks a contract whose ATOX must stay where it is.
+func (k *Keeper) SetAtoxLocked(ctx sdk.Context, addr common.Address) {
+	prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefixAtoxLockedContract).Set(addr.Bytes(), nativeGuardTrue)
+}
+
+// IterateAtoxLocked walks every locked contract in store order.
+func (k *Keeper) IterateAtoxLocked(ctx sdk.Context, cb func(addr common.Address) (stop bool)) {
+	store := prefix.NewStore(ctx.KVStore(k.storeKey), types.KeyPrefixAtoxLockedContract)
+	iter := store.Iterator(nil, nil)
+	defer iter.Close()
+	for ; iter.Valid(); iter.Next() {
+		if cb(common.BytesToAddress(iter.Key())) {
+			return
+		}
+	}
+}
+
+// lockPrefundedAtox closes the way around the ATOX guard that sends the coins to
+// an address first and deploys the contract there afterwards.
+//
+// The deployment itself is let through: refusing it would let anybody block a
+// contract by sending one unit of ATOX to its future address. The coins are
+// locked instead, so the contract cannot trade them. Contracts that held ATOX
+// before the guard was turned on are never marked and can still pay it out.
+func (k *Keeper) lockPrefundedAtox(ctx sdk.Context, addr common.Address, newCodeHash []byte) {
+	ctx = ctx.WithGasMeter(storetypes.NewInfiniteGasMeter())
+	if types.IsEmptyCodeHash(newCodeHash) || k.hasContractCode(ctx, addr) {
+		return
+	}
+	if !k.IsAtoxContractTransferRestricted(ctx) && !k.IsNativeContractTransferRestricted(ctx) {
+		return
+	}
+	if k.bankKeeper.GetBalance(ctx, addr.Bytes(), atoshitypes.AtoxBaseDenom).IsPositive() {
+		k.SetAtoxLocked(ctx, addr)
+	}
+}
+
+// atoxSenderLocked reports whether from is a locked contract that is neither
+// whitelisted nor sending to x/atox, which burns ATOX as it converts it.
+func (k *Keeper) atoxSenderLocked(ctx sdk.Context, from, to sdk.AccAddress) bool {
+	if len(from) != common.AddressLength || to.Equals(authtypes.NewModuleAddress(atoxtypes.ModuleName)) {
+		return false
+	}
+	addr := common.BytesToAddress(from)
+	return k.IsAtoxLocked(ctx, addr) && !k.IsNativeContractWhitelisted(ctx, addr)
 }
 
 // hasContractCode reports whether addr currently has non-empty EVM bytecode stored.
@@ -143,15 +216,25 @@ func (k *Keeper) ValidateNativeContractAccountUpdate(
 // tokens) and all EOA/module-account transfers completely unrestricted.
 func (k *Keeper) NativeContractSendRestriction(
 	ctx context.Context,
-	_, toAddr sdk.AccAddress,
+	fromAddr, toAddr sdk.AccAddress,
 	amt sdk.Coins,
 ) (sdk.AccAddress, error) {
 	sdkCtx := sdk.UnwrapSDKContext(ctx)
 	// Same reasoning as ValidateNativeContractAccountUpdate: this runs on every
 	// bank send, so its reads must not alter the gas any transfer is charged.
 	sdkCtx = sdkCtx.WithGasMeter(storetypes.NewInfiniteGasMeter())
-	if !k.IsNativeContractTransferRestricted(sdkCtx) {
+	guardAll := k.IsNativeContractTransferRestricted(sdkCtx)
+	if !guardAll && !k.IsAtoxContractTransferRestricted(sdkCtx) {
 		return toAddr, nil
+	}
+
+	carriesAtox := amt.AmountOf(atoshitypes.AtoxBaseDenom).IsPositive()
+	if carriesAtox && k.atoxSenderLocked(sdkCtx, fromAddr, toAddr) {
+		return nil, errorsmod.Wrapf(
+			types.ErrNativeContractTransferForbidden,
+			"contract %s was deployed onto an address holding ATOX and cannot send it",
+			common.BytesToAddress(fromAddr).Hex(),
+		)
 	}
 
 	// Only EVM-length (20-byte) addresses can hold EVM bytecode; 32-byte module
@@ -162,14 +245,13 @@ func (k *Keeper) NativeContractSendRestriction(
 	}
 
 	// Check whether this transfer carries a protocol-restricted coin: native
-	// ATOS (liao / active EVM denom) or ATOX (aatox). ATOX has an ERC-20
-	// precompile, so without this a user could transfer() it into a DEX pool
-	// and open an ATOX market, which the V2 plan forbids just like ATOS.
+	// ATOS (liao / active EVM denom), when the full guard is on, or ATOX (aatox).
+	// ATOX has an ERC-20 precompile, so without this a user could transfer() it
+	// into a DEX pool and open an ATOX market, which the V2 plan forbids.
 	evmDenom := types.GetEVMCoinDenom()
-	carriesNative := (evmDenom != "" && amt.AmountOf(evmDenom).IsPositive()) ||
-		amt.AmountOf(atoshitypes.BaseDenom).IsPositive() ||
-		amt.AmountOf(atoshitypes.AtoxBaseDenom).IsPositive()
-	if !carriesNative {
+	carriesAtos := (evmDenom != "" && amt.AmountOf(evmDenom).IsPositive()) ||
+		amt.AmountOf(atoshitypes.BaseDenom).IsPositive()
+	if !carriesAtox && !(guardAll && carriesAtos) {
 		return toAddr, nil
 	}
 

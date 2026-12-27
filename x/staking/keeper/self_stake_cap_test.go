@@ -293,3 +293,58 @@ func TestAdmission_CancelUnbondingRejectedForRevokedValidator(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "not admitted")
 }
+
+// A slashed validator must be able to get back to its min_self_delegation, or it
+// could never unjail. The minimum itself must not become a way past the cap.
+func TestSelfStakeCap_TopUpToMinSelfDelegation(t *testing.T) {
+	kr := testkeyring.New(7)
+	nw := network.NewUnitTestNetwork(network.WithPreFundedAccounts(kr.GetAllAccAddrs()...))
+	ctx := nw.GetContext()
+	app := nw.App
+	denom := nw.GetBaseDenom()
+	disableSelfStakeFloor(t, nw)
+	for i := 0; i < 7; i++ {
+		require.NoError(t, nw.FundAccount(kr.GetAccAddr(i), sdk.NewCoins(sdk.NewCoin(denom, atos(10_000)))))
+	}
+
+	// Set up while the policy is off: one validator with 200, five with 100. The
+	// cap for the first is 125.
+	vals := []sdk.ValAddress{createTestValidator(t, nw, ctx, kr.GetAccAddr(0), atos(200))}
+	for i := 1; i < 6; i++ {
+		vals = append(vals, createTestValidator(t, nw, ctx, kr.GetAccAddr(i), atos(100)))
+	}
+	jailGenesisValidators(t, nw, vals...)
+	bondNewValidators(t, nw)
+	admitAllValidators(t, nw)
+	require.NoError(t, app.StakingKeeper.SetSelfStakePolicyEnabled(ctx, true))
+	msgServer := keeper.NewMsgServerImpl(&app.StakingKeeper)
+
+	_, err := msgServer.Delegate(ctx, stakingtypes.NewMsgDelegate(kr.GetAccAddr(6).String(), vals[0].String(), sdk.NewCoin(denom, atos(5_000))))
+	require.NoError(t, err)
+
+	edit := func(minimum math.Int) error {
+		_, err := msgServer.EditValidator(ctx, stakingtypes.NewMsgEditValidator(vals[0].String(), stakingtypes.Description{Moniker: "val"}, nil, &minimum))
+		return err
+	}
+	require.ErrorContains(t, edit(atos(201)), "above the validator's self-stake")
+	require.NoError(t, edit(atos(200)))
+
+	// Slash 10%: 20 of its own 200 are gone.
+	val, err := app.StakingKeeper.GetValidator(ctx, vals[0])
+	require.NoError(t, err)
+	cons, err := val.GetConsAddr()
+	require.NoError(t, err)
+	del, err := app.StakingKeeper.GetDelegation(ctx, kr.GetAccAddr(0), vals[0])
+	require.NoError(t, err)
+	del.Shares = val.DelegatorShares.MulInt(atos(180)).QuoInt(val.Tokens)
+	require.NoError(t, app.StakingKeeper.SetDelegation(ctx, del))
+	require.NoError(t, app.StakingKeeper.Jail(ctx, cons))
+
+	topUp := func(amt math.Int) error {
+		_, err := msgServer.Delegate(ctx, stakingtypes.NewMsgDelegate(kr.GetAccAddr(0).String(), vals[0].String(), sdk.NewCoin(denom, amt)))
+		return err
+	}
+	require.Error(t, topUp(atos(21)), "past the minimum the cap applies")
+	require.NoError(t, topUp(atos(20)))
+	require.Error(t, topUp(math.OneInt()))
+}

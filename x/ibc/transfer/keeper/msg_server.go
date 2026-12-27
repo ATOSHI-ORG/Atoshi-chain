@@ -7,13 +7,16 @@ import (
 	"context"
 	"strings"
 
+	errorsmod "cosmossdk.io/errors"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/hashicorp/go-metrics"
 
 	"github.com/cosmos/cosmos-sdk/telemetry"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	errortypes "github.com/cosmos/cosmos-sdk/types/errors"
 
 	"github.com/cosmos/ibc-go/v8/modules/apps/transfer/types"
+	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
 	erc20types "github.com/atoshi-chain/atoshi/v20/x/erc20/types"
 )
 
@@ -37,27 +40,27 @@ func (k Keeper) Transfer(goCtx context.Context, msg *types.MsgTransfer) (*types.
 	pairID := k.erc20Keeper.GetTokenPairID(ctx, denom)
 	if len(pairID) == 0 {
 		// no-op: token is not registered so we can proceed with regular transfer
-		return k.Keeper.Transfer(ctx, msg)
+		return k.transfer(ctx, msg)
 	}
 
 	pair, _ := k.erc20Keeper.GetTokenPair(ctx, pairID)
 	if !pair.Enabled {
 		// no-op: pair is not enabled so we can proceed with regular transfer
-		return k.Keeper.Transfer(ctx, msg)
+		return k.transfer(ctx, msg)
 	}
 
 	sender := sdk.MustAccAddressFromBech32(msg.Sender)
 
 	if !k.erc20Keeper.IsERC20Enabled(ctx) {
 		// no-op: continue with regular transfer
-		return k.Keeper.Transfer(ctx, msg)
+		return k.transfer(ctx, msg)
 	}
 
 	// update the msg denom to the token pair denom
 	msg.Token.Denom = pair.Denom
 
 	if !pair.IsNativeERC20() {
-		return k.Keeper.Transfer(ctx, msg)
+		return k.transfer(ctx, msg)
 	}
 	// if the user has enough balance of the Cosmos representation, then we don't need to Convert
 	balance := k.bankKeeper.GetBalance(ctx, sender, pair.Denom)
@@ -73,7 +76,7 @@ func (k Keeper) Transfer(goCtx context.Context, msg *types.MsgTransfer) (*types.
 			)
 		}()
 
-		return k.Keeper.Transfer(ctx, msg)
+		return k.transfer(ctx, msg)
 	}
 
 	// Only convert if the pair is a native ERC20
@@ -102,5 +105,20 @@ func (k Keeper) Transfer(goCtx context.Context, msg *types.MsgTransfer) (*types.
 		)
 	}()
 
+	return k.transfer(ctx, msg)
+}
+
+// transfer is the only way into the ICS20 keeper, so ATOS and ATOX are refused
+// here: messages from txs, authz, the ICA host and the ICS20 precompile all pass
+// through, after aliases such as erc20/liao or the token's 0x address have been
+// turned into the real denom.
+//
+// ATOS leaves only through x/bridgeadapter, which applies the quotas. ATOX never
+// leaves: its transfer burn and conversion claim exist only on this chain.
+func (k Keeper) transfer(ctx sdk.Context, msg *types.MsgTransfer) (*types.MsgTransferResponse, error) {
+	switch msg.Token.Denom {
+	case atoshitypes.BaseDenom, atoshitypes.AtoxBaseDenom:
+		return nil, errorsmod.Wrapf(errortypes.ErrInvalidRequest, "%s cannot be transferred over IBC", msg.Token.Denom)
+	}
 	return k.Keeper.Transfer(ctx, msg)
 }

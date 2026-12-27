@@ -151,7 +151,7 @@ func TestJoint_ExportImportAndFirstBlock(t *testing.T) {
 	}
 	require.True(t, nw.App.ValidatorPolicyKeeper.IsAdmissionEnabled(ctx))
 
-	for _, zeroHeight := range []bool{false} {
+	for _, zeroHeight := range []bool{false, true} {
 		exported, err := nw.App.ExportAppStateAndValidators(zeroHeight, nil, nil)
 		require.NoError(t, err)
 		require.NotEmpty(t, exported.Validators)
@@ -202,9 +202,12 @@ func TestJoint_UpgradeBlockPublishesSelfBondPower(t *testing.T) {
 	require.NoError(t, err)
 
 	outsider := createJointValidator(t, nw, kr.GetAccAddr(2), atosAmt(100))
-	require.NoError(t, nw.NextBlock())
-
 	ctx := nw.GetContext()
+	_, err = nw.App.StakingKeeper.EndBlocker(ctx)
+	require.NoError(t, err)
+	outsiderPower, err := nw.App.StakingKeeper.GetLastValidatorPower(ctx, outsider)
+	require.NoError(t, err)
+	require.Positive(t, outsiderPower, "the outsider must be active before the upgrade")
 	bondedAddr, err := sdk.ValAddressFromBech32(bonded.OperatorAddress)
 	require.NoError(t, err)
 	validator, err := nw.App.StakingKeeper.GetValidator(ctx, bondedAddr)
@@ -255,6 +258,7 @@ func upgradeWithCurrentValidatorsExcept(t *testing.T, nw *network.UnitTestNetwor
 			operators = append(operators, v.OperatorAddress)
 		}
 	}
+	selfBondAll(t, nw.App, ctx, nw.GetBaseDenom())
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
 	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
@@ -318,6 +322,7 @@ func upgradeWithCurrentValidators(t *testing.T, nw *network.UnitTestNetwork) {
 	for _, v := range vals {
 		operators = append(operators, v.OperatorAddress)
 	}
+	selfBondAll(t, nw.App, ctx, nw.GetBaseDenom())
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
 	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))

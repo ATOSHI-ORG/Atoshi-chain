@@ -21,14 +21,14 @@ import (
 // Performed atomically at the upgrade block:
 //  1. Create every module account, slash_pool and warp included.
 //  2. RunMigrations (initializes newly added x/warp KVStore).
-//  3. Enable protocol-level native ATOS smart-contract transfer restriction
-//     (blocks WATOS / native ATOS Uniswap pools while leaving Meme/ERC-20 DEXs open).
+//  3. Keep ATOX out of smart contracts. ATOS may enter them, DEX pools included.
 //  4. Enable self-bond-only consensus power (#1) and set MaxValidators = 27 (#4).
 //  5. Set x/slashing SlashFractionDoubleSign = 1% (#6) for self-bond slashing (#3).
 //  6. Switch x/bridgeadapter to 1:1 peg, enable bridgeOutQuota (R0 = 10,000 ATOS),
 //     and keep bridge switches paused until governance wires V2 Ethereum contracts.
 //  7. Update x/tokenomics PriceBase to $0.0003 for the new 10T token.
-//  8. Write the validator admission list and turn the policy on.
+//  8. Write the validator admission list, turn the policy on and lower every
+//     min_self_delegation the validator does not cover with its own stake.
 //  9. Recount the staked ATOS in energy snapshots.
 func CreateUpgradeHandler(
 	mm *module.Manager,
@@ -57,9 +57,9 @@ func CreateUpgradeHandler(
 			return newVM, err
 		}
 
-		// 2. Activate native ATOS smart-contract transfer guard.
-		evmKeeper.SetNativeContractTransferRestricted(ctx, true)
-		logger.Info("enabled native ATOS smart-contract transfer restriction")
+		// 2. Keep ATOX out of contracts; ATOS stays free to be traded.
+		evmKeeper.SetAtoxContractTransferRestricted(ctx, true)
+		logger.Info("enabled ATOX smart-contract transfer restriction")
 
 		// 3. Activate self-bond-only consensus power (#1) & cap active set to 27 (#4).
 		if err := stakingKeeper.SetSelfBondPowerEnabled(ctx, true); err != nil {
@@ -121,6 +121,9 @@ func CreateUpgradeHandler(
 		}
 		if err := policyKeeper.SetAdmissionEnabled(ctx, true); err != nil {
 			return newVM, fmt.Errorf("enable admission policy: %w", err)
+		}
+		if err := stakingKeeper.LowerUnbackedMinSelfDelegations(ctx); err != nil {
+			return newVM, fmt.Errorf("lower unbacked min_self_delegation: %w", err)
 		}
 		logger.Info("enabled validator admission policy")
 

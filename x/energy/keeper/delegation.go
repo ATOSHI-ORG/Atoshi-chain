@@ -326,9 +326,13 @@ func (k Keeper) SweepExpiredDelegations(ctx sdk.Context) {
 		if !ok {
 			continue
 		}
-		if err := k.releaseDelegation(ctx, d, types.EventTypeEnergyExpired); err != nil {
+		// All or nothing: a refund that fails must not leave the counters changed.
+		cacheCtx, write := ctx.CacheContext()
+		if err := k.releaseDelegation(cacheCtx, d, types.EventTypeEnergyExpired); err != nil {
 			k.Logger(ctx).Error("failed to release expired delegation", "id", id, "err", err)
+			continue
 		}
+		write()
 	}
 }
 

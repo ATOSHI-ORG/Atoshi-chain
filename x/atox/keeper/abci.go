@@ -28,8 +28,8 @@ import (
 //
 // A failure on one account is logged and skipped rather than returned. Returning
 // would abort the block for every node hitting the same record, turning one bad
-// account into a chain halt; skipping leaves that account settled and claimable
-// via MsgClaimAtos.
+// account into a chain halt; skipping undoes that account's payout and
+// leaves its claim whole, to be claimed via MsgClaimAtos.
 func (k Keeper) EndBlocker(ctx sdk.Context) error {
 	params := k.GetParams(ctx)
 	if !params.Enabled || params.AutoSettlePerBlock == 0 {
@@ -73,9 +73,14 @@ func (k Keeper) EndBlocker(ctx sdk.Context) error {
 			k.Logger(ctx).Error("atox sweep: undecodable account key", "key", addrStr, "err", err)
 			continue
 		}
-		if _, err := k.PayoutPending(ctx, addr, params.MinAutoPayout, types.TriggerSweep); err != nil {
+		// Bank debits the pool before it finds out that the recipient is refused,
+		// and no tx is here to undo that, so a failed payout must not be written.
+		cacheCtx, write := ctx.CacheContext()
+		if _, err := k.PayoutPending(cacheCtx, addr, params.MinAutoPayout, types.TriggerSweep); err != nil {
 			k.Logger(ctx).Error("atox sweep: payout failed", "address", addrStr, "err", err)
+			continue
 		}
+		write()
 	}
 
 	if !hasMore {

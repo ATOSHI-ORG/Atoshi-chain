@@ -31,7 +31,9 @@ type V2AddressQuota struct {
 // V2GuardGenesis is the exported V2 protocol state.
 type V2GuardGenesis struct {
 	NativeContractGuardEnabled bool             `json:"native_contract_guard_enabled"`
+	AtoxContractGuardEnabled   bool             `json:"atox_contract_guard_enabled"`
 	NativeContractWhitelist    []string         `json:"native_contract_whitelist"`
+	AtoxLockedContracts        []string         `json:"atox_locked_contracts"`
 	SelfBondPowerEnabled       bool             `json:"self_bond_power_enabled"`
 	BridgeOutQuotaEnabled      bool             `json:"bridge_out_quota_enabled"`
 	GlobalLegacyReleaseCap     math.Int         `json:"global_legacy_release_cap"`
@@ -42,7 +44,9 @@ type V2GuardGenesis struct {
 func (app *Atoshi) ExportV2GuardGenesis(ctx sdk.Context) V2GuardGenesis {
 	gs := V2GuardGenesis{
 		NativeContractGuardEnabled: app.EvmKeeper.IsNativeContractTransferRestricted(ctx),
+		AtoxContractGuardEnabled:   app.EvmKeeper.IsAtoxContractTransferRestricted(ctx),
 		NativeContractWhitelist:    []string{},
+		AtoxLockedContracts:        []string{},
 		SelfBondPowerEnabled:       app.StakingKeeper.IsSelfBondPowerEnabled(ctx),
 		BridgeOutQuotaEnabled:      app.BridgeAdapterKeeper.IsBridgeOutQuotaEnabled(ctx),
 		GlobalLegacyReleaseCap:     app.BridgeAdapterKeeper.GetGlobalLegacyReleaseCap(ctx),
@@ -50,6 +54,10 @@ func (app *Atoshi) ExportV2GuardGenesis(ctx sdk.Context) V2GuardGenesis {
 	}
 	app.EvmKeeper.IterateNativeContractWhitelist(ctx, func(addr common.Address) bool {
 		gs.NativeContractWhitelist = append(gs.NativeContractWhitelist, addr.Hex())
+		return false
+	})
+	app.EvmKeeper.IterateAtoxLocked(ctx, func(addr common.Address) bool {
+		gs.AtoxLockedContracts = append(gs.AtoxLockedContracts, addr.Hex())
 		return false
 	})
 	app.BridgeAdapterKeeper.IterateAddressQuotas(ctx, func(addr string, q bakeeper.AddressQuota) bool {
@@ -67,11 +75,18 @@ func (app *Atoshi) ExportV2GuardGenesis(ctx sdk.Context) V2GuardGenesis {
 // InitV2GuardGenesis writes the V2 switches and quotas back into their stores.
 func (app *Atoshi) InitV2GuardGenesis(ctx sdk.Context, gs V2GuardGenesis) error {
 	app.EvmKeeper.SetNativeContractTransferRestricted(ctx, gs.NativeContractGuardEnabled)
+	app.EvmKeeper.SetAtoxContractTransferRestricted(ctx, gs.AtoxContractGuardEnabled)
 	for _, s := range gs.NativeContractWhitelist {
 		if !common.IsHexAddress(s) {
 			return fmt.Errorf("%s: invalid whitelist address %q", V2GuardGenesisKey, s)
 		}
 		app.EvmKeeper.SetNativeContractWhitelist(ctx, common.HexToAddress(s), true)
+	}
+	for _, s := range gs.AtoxLockedContracts {
+		if !common.IsHexAddress(s) {
+			return fmt.Errorf("%s: invalid locked contract address %q", V2GuardGenesisKey, s)
+		}
+		app.EvmKeeper.SetAtoxLocked(ctx, common.HexToAddress(s))
 	}
 	if err := app.StakingKeeper.SetSelfBondPowerEnabled(ctx, gs.SelfBondPowerEnabled); err != nil {
 		return err

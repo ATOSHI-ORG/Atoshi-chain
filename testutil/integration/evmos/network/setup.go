@@ -37,6 +37,7 @@ import (
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
 	evmostypes "github.com/atoshi-chain/atoshi/v20/types"
+	energytypes "github.com/atoshi-chain/atoshi/v20/x/energy/types"
 	epochstypes "github.com/atoshi-chain/atoshi/v20/x/epochs/types"
 	erc20types "github.com/atoshi-chain/atoshi/v20/x/erc20/types"
 	feemarkettypes "github.com/atoshi-chain/atoshi/v20/x/feemarket/types"
@@ -80,6 +81,22 @@ var genesisSetupFunctions = map[string]genSetupFn{
 		return genesisState, nil
 	},
 	capabilitytypes.ModuleName: genStateSetter[*capabilitytypes.GenesisState](capabilitytypes.ModuleName),
+	energytypes.ModuleName:     setEnergyGenesisState,
+}
+
+// setEnergyGenesisState sets the energy genesis. The module reads plain JSON
+// rather than proto JSON.
+func setEnergyGenesisState(_ *app.Atoshi, genesisState evmostypes.GenesisState, customGenesis interface{}) (evmostypes.GenesisState, error) {
+	gs, ok := customGenesis.(*energytypes.GenesisState)
+	if !ok {
+		return nil, fmt.Errorf("invalid type %T for energy genesis state", customGenesis)
+	}
+	bz, err := json.Marshal(gs)
+	if err != nil {
+		return nil, err
+	}
+	genesisState[energytypes.ModuleName] = bz
+	return genesisState, nil
 }
 
 // genStateSetter is a generic function to set module-specific genesis state

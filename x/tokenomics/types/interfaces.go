@@ -123,6 +123,7 @@ type BridgeQuotaController interface {
 // through MsgSetNativeContractGuard.
 type NativeContractGuardController interface {
 	SetNativeContractTransferRestricted(ctx sdk.Context, restricted bool)
+	SetAtoxContractTransferRestricted(ctx sdk.Context, restricted bool)
 	SetNativeContractWhitelist(ctx sdk.Context, addr common.Address, allowed bool)
 }
 

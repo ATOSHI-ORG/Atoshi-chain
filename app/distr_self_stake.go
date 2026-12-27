@@ -5,14 +5,19 @@ import (
 	"errors"
 	"fmt"
 
+	errorsmod "cosmossdk.io/errors"
 	abci "github.com/cometbft/cometbft/abci/types"
 	"github.com/cosmos/cosmos-sdk/telemetry"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	"github.com/cosmos/cosmos-sdk/types/module"
 	"github.com/cosmos/cosmos-sdk/x/distribution"
+	distrexported "github.com/cosmos/cosmos-sdk/x/distribution/exported"
 	distrkeeper "github.com/cosmos/cosmos-sdk/x/distribution/keeper"
 	distrtypes "github.com/cosmos/cosmos-sdk/x/distribution/types"
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 
+	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
+	atoxtypes "github.com/atoshi-chain/atoshi/v20/x/atox/types"
 	stakingkeeper "github.com/atoshi-chain/atoshi/v20/x/staking/keeper"
 )
 
@@ -24,10 +29,43 @@ type distrSelfStakeModule struct {
 	distribution.AppModule
 	keeper        distrkeeper.Keeper
 	stakingKeeper stakingkeeper.Keeper
+	subspace      distrexported.Subspace
 }
 
-func newDistrSelfStakeModule(inner distribution.AppModule, k distrkeeper.Keeper, sk stakingkeeper.Keeper) distrSelfStakeModule {
-	return distrSelfStakeModule{AppModule: inner, keeper: k, stakingKeeper: sk}
+func newDistrSelfStakeModule(inner distribution.AppModule, k distrkeeper.Keeper, sk stakingkeeper.Keeper, ss distrexported.Subspace) distrSelfStakeModule {
+	return distrSelfStakeModule{AppModule: inner, keeper: k, stakingKeeper: sk, subspace: ss}
+}
+
+// RegisterServices is the SDK's, with distrMsgServer in front of the Msg service.
+func (am distrSelfStakeModule) RegisterServices(cfg module.Configurator) {
+	distrtypes.RegisterMsgServer(cfg.MsgServer(), distrMsgServer{distrkeeper.NewMsgServerImpl(am.keeper)})
+	distrtypes.RegisterQueryServer(cfg.QueryServer(), distrkeeper.NewQuerier(am.keeper))
+
+	m := distrkeeper.NewMigrator(am.keeper, am.subspace)
+	if err := cfg.RegisterMigration(distrtypes.ModuleName, 1, m.Migrate1to2); err != nil {
+		panic(fmt.Errorf("register x/%s migration from version 1: %w", distrtypes.ModuleName, err))
+	}
+	if err := cfg.RegisterMigration(distrtypes.ModuleName, 2, m.Migrate2to3); err != nil {
+		panic(fmt.Errorf("register x/%s migration from version 2: %w", distrtypes.ModuleName, err))
+	}
+}
+
+// distrMsgServer keeps ATOX out of the validator rewards pools.
+//
+// A deposit goes to a module account and comes back out as rewards, and both
+// legs are exempt from the ATOX transfer fee. Whoever holds nearly all of a
+// validator's stake could use its pool to move ATOX without paying the fee.
+type distrMsgServer struct {
+	distrtypes.MsgServer
+}
+
+func (s distrMsgServer) DepositValidatorRewardsPool(
+	ctx context.Context, msg *distrtypes.MsgDepositValidatorRewardsPool,
+) (*distrtypes.MsgDepositValidatorRewardsPoolResponse, error) {
+	if msg.Amount.AmountOf(atoshitypes.AtoxBaseDenom).IsPositive() {
+		return nil, errorsmod.Wrap(atoxtypes.ErrAtoxNotAccepted, "validator rewards pools do not take atox")
+	}
+	return s.MsgServer.DepositValidatorRewardsPool(ctx, msg)
 }
 
 func (am distrSelfStakeModule) BeginBlock(ctx context.Context) error {
