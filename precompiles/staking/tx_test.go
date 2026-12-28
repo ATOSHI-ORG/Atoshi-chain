@@ -32,9 +32,9 @@ func (s *PrecompileTestSuite) TestCreateValidator() {
 			Details:         "",
 		}
 		commission = staking.Commission{
-			Rate:          math.LegacyOneDec().BigInt(),
-			MaxRate:       math.LegacyOneDec().BigInt(),
-			MaxChangeRate: math.LegacyOneDec().BigInt(),
+			Rate:          math.LegacyNewDecWithPrec(10, 2).BigInt(),
+			MaxRate:       math.LegacyNewDecWithPrec(20, 2).BigInt(),
+			MaxChangeRate: math.LegacyNewDecWithPrec(1, 2).BigInt(),
 		}
 		minSelfDelegation = big.NewInt(1)
 		pubkey            = "nfJ0axJC9dhta1MAE1EBFaVdxxkYzxYrBaHuJVjG//M="
@@ -245,6 +245,26 @@ func (s *PrecompileTestSuite) TestCreateValidator() {
 			"this method can only be called directly to the precompile",
 		},
 		{
+			"fail - max rate above the chain-wide commission ceiling",
+			func() []interface{} {
+				tooHigh := commission
+				tooHigh.MaxRate = math.LegacyNewDecWithPrec(31, 2).BigInt()
+				return []interface{}{
+					description,
+					tooHigh,
+					minSelfDelegation,
+					validatorAddress,
+					pubkey,
+					value,
+				}
+			},
+			200000,
+			nil,
+			func([]byte) {},
+			true,
+			"exceeds the chain maximum commission rate",
+		},
+		{
 			"success",
 			func() []interface{} {
 				return []interface{}{
@@ -327,6 +347,12 @@ func (s *PrecompileTestSuite) TestCreateValidator() {
 
 				commissionRate := validator.GetCommission()
 				s.Require().Equal(commission.Rate.String(), commissionRate.BigInt().String(), "expected validator commission rate to be %s; got %s", commission.Rate.String(), commissionRate.String())
+
+				// max_rate and max_change_rate can never be edited afterwards.
+				stored, err := s.network.App.StakingKeeper.GetValidator(ctx, validatorAddress.Bytes())
+				s.Require().NoError(err)
+				s.Require().Equal(commission.MaxRate.String(), stored.Commission.MaxRate.BigInt().String())
+				s.Require().Equal(commission.MaxChangeRate.String(), stored.Commission.MaxChangeRate.BigInt().String())
 
 				valMinSelfDelegation := validator.GetMinSelfDelegation()
 				s.Require().Equal(minSelfDelegation.String(), valMinSelfDelegation.String(), "expected validator min self delegation to be %s; got %s", minSelfDelegation.String(), valMinSelfDelegation.String())

@@ -286,9 +286,9 @@ func (s *PrecompileTestSuite) TestCreateValidatorEvent() {
 						Details:         "",
 					},
 					staking.Commission{
-						Rate:          math.LegacyOneDec().BigInt(),
-						MaxRate:       math.LegacyOneDec().BigInt(),
-						MaxChangeRate: math.LegacyOneDec().BigInt(),
+						Rate:          math.LegacyNewDecWithPrec(30, 2).BigInt(),
+						MaxRate:       math.LegacyNewDecWithPrec(30, 2).BigInt(),
+						MaxChangeRate: math.LegacyNewDecWithPrec(30, 2).BigInt(),
 					},
 					big.NewInt(1),
 					delegator,
