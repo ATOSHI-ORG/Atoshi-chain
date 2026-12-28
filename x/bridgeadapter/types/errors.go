@@ -57,4 +57,11 @@ var (
 	// ErrBridgeOutQuotaExceeded rejects a bridge-out whose amount exceeds the
 	// sender's available quota (FreeQuota + unlocked legacy allowance).
 	ErrBridgeOutQuotaExceeded = errorsmod.Register(ModuleName, 27, "bridge-out amount exceeds available address quota")
+
+	// ErrStrandableInboundCeiling rejects a parameter set whose per-transfer
+	// inbound ceiling sits above the per-address daily allowance, which would
+	// leave a band of amounts that Ethereum accepts and this chain can never
+	// deliver. It is returned to a proposal author, never to a bridge user --
+	// the point is to fail while somebody is still reading the proposal.
+	ErrStrandableInboundCeiling = errorsmod.Register(ModuleName, 28, "inbound ceilings would strand funds in the Ethereum vault")
 )

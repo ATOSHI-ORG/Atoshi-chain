@@ -1,12 +1,14 @@
-package v21_2
+package v22_0_0
 
 import (
 	"context"
+	"fmt"
 	"sort"
 
 	sdk "github.com/cosmos/cosmos-sdk/types"
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 
+	bakeeper "github.com/atoshi-chain/atoshi/v20/x/bridgeadapter/keeper"
 	energytypes "github.com/atoshi-chain/atoshi/v20/x/energy/types"
 )
 
@@ -82,4 +84,21 @@ func refreshStakedSnapshots(ctx sdk.Context, ek EnergyKeeper) {
 		ek.RefreshStaked(ctx, addr)
 	}
 	logger.Info("energy snapshots recounted", "count", len(addrs))
+}
+
+// correctTotalBridgedIn takes ClawbackAtos off the inbound counter. Nothing on
+// chain acts on the counter; it is read by people and dashboards.
+func correctTotalBridgedIn(ctx sdk.Context, bak bakeeper.Keeper) error {
+	st := bak.GetReceiptState(ctx)
+	was := st.TotalBridgedIn
+	if was.IsNil() || was.LT(ClawbackAtos) {
+		return fmt.Errorf("total_bridged_in is below the %s correction", ClawbackAtos)
+	}
+	st.TotalBridgedIn = was.Sub(ClawbackAtos)
+	if err := bak.SetReceiptState(ctx, st); err != nil {
+		return err
+	}
+	ctx.Logger().Info("total_bridged_in corrected", "upgrade", UpgradeName,
+		"was", was.String(), "now", st.TotalBridgedIn.String())
+	return nil
 }

@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/atoshi-chain/atoshi/v20/app"
-	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v21_2"
+	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v22_0_0"
 	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
 	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
@@ -184,7 +184,7 @@ func TestModuleAddressesAreReserved(t *testing.T) {
 	}
 }
 
-func TestUpgradeV21_2_StateFixes(t *testing.T) {
+func TestUpgradeV22_0_0_StateFixes(t *testing.T) {
 	a, ctx, kr, denom := securitySetup(t)
 	ctx = ctx.WithBlockHeight(100)
 
@@ -211,8 +211,8 @@ func TestUpgradeV21_2_StateFixes(t *testing.T) {
 	selfBondAll(t, a, ctx, denom)
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
 
-	require.True(t, a.UpgradeKeeper.HasHandler(v21_2.UpgradeName))
-	require.NoError(t, a.UpgradeKeeper.ApplyUpgrade(ctx, upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}))
+	require.True(t, a.UpgradeKeeper.HasHandler(v22_0_0.UpgradeName))
+	require.NoError(t, a.UpgradeKeeper.ApplyUpgrade(ctx, upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}))
 
 	for name, perms := range app.GetMaccPerms() {
 		acc, ok := a.AccountKeeper.GetAccount(ctx, authtypes.NewModuleAddress(name)).(sdk.ModuleAccountI)

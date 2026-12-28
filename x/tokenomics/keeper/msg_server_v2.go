@@ -98,8 +98,8 @@ func (k msgServer) SeedLegacyDebts(goCtx context.Context, msg *tokenomicstypes.M
 
 // SetNativeContractGuard toggles the ATOS/ATOX smart-contract guard and edits
 // the whitelist of official contracts allowed to hold them. Enabled covers both
-// coins: true also bans ATOS, which v21.2 leaves open, and false also lifts the
-// ATOX ban v21.2 sets.
+// coins: true also bans ATOS, which v22.0.0 leaves open, and false also lifts the
+// ATOX ban v22.0.0 sets.
 func (k msgServer) SetNativeContractGuard(goCtx context.Context, msg *tokenomicstypes.MsgSetNativeContractGuard) (*tokenomicstypes.MsgSetNativeContractGuardResponse, error) {
 	ctx := sdk.UnwrapSDKContext(goCtx)
 	if err := k.requireAuthority(msg.Authority); err != nil {

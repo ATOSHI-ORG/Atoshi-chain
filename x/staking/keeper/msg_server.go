@@ -79,6 +79,20 @@ func (k msgServer) CreateValidator(goCtx context.Context, msg *types.MsgCreateVa
 		}
 	}
 
+	// max_rate is writable exactly once, here. MsgEditValidator carries no such
+	// field and UpdateValidatorCommission assigns only Rate and UpdateTime, so
+	// whatever is declared now is permanent for the life of the validator. This
+	// is the only opportunity to bound it.
+	//
+	// Only max_rate is checked. The SDK's own Commission.Validate already
+	// refuses a rate above max_rate (ErrCommissionGTMaxRate), so bounding the
+	// ceiling bounds the rate with it.
+	if err := k.checkCommissionCeiling(
+		sdk.UnwrapSDKContext(goCtx), msg.Commission.MaxRate, "commission max_rate",
+	); err != nil {
+		return nil, err
+	}
+
 	if err := k.requireAdmittedValidator(goCtx, msg.ValidatorAddress); err != nil {
 		return nil, err
 	}
@@ -91,8 +105,12 @@ func (k msgServer) CreateValidator(goCtx context.Context, msg *types.MsgCreateVa
 }
 
 // EditValidator refuses to lower min_self_delegation below the chain-wide
-// floor, then relays to the Cosmos SDK. See CreateValidator for why this is
-// enforced here and not only in the AnteHandler.
+// floor and to raise the commission above the chain-wide ceiling, then relays
+// to the Cosmos SDK. See CreateValidator for why this is enforced here and not
+// only in the AnteHandler.
+//
+// The ceiling is what holds the seven validators created with max_rate 100%.
+// Nothing can lower that field, so the rate they can reach is bounded instead.
 func (k msgServer) EditValidator(goCtx context.Context, msg *types.MsgEditValidator) (*types.MsgEditValidatorResponse, error) {
 	if msg.MinSelfDelegation != nil {
 		if floor := k.minSelfDelegationFloor(sdk.UnwrapSDKContext(goCtx)); !floor.IsNil() && floor.IsPositive() && msg.MinSelfDelegation.LT(floor) {
@@ -103,7 +121,65 @@ func (k msgServer) EditValidator(goCtx context.Context, msg *types.MsgEditValida
 			return nil, err
 		}
 	}
+	if msg.CommissionRate != nil {
+		if err := k.checkCommissionIncrease(sdk.UnwrapSDKContext(goCtx), msg.ValidatorAddress, *msg.CommissionRate); err != nil {
+			return nil, err
+		}
+	}
 	return k.MsgServer.EditValidator(goCtx, msg)
+}
+
+// checkCommissionCeiling refuses a rate above the chain-wide ceiling.
+//
+// A non-positive ceiling disables the check, which covers both an unset
+// parameter and a chain whose keeper has no tokenomics source wired.
+func (k msgServer) checkCommissionCeiling(ctx sdk.Context, rate math.LegacyDec, what string) error {
+	ceiling := k.MaxCommissionRate(ctx)
+	if !ceiling.IsPositive() {
+		return nil
+	}
+	if rate.IsNil() {
+		return nil
+	}
+	if rate.GT(ceiling) {
+		return errorsmod.Wrapf(errortypes.ErrInvalidRequest,
+			"%s %s exceeds the chain maximum commission rate of %s", what, rate, ceiling)
+	}
+	return nil
+}
+
+// checkCommissionIncrease refuses raising a commission above the ceiling, while
+// always allowing a decrease.
+//
+// The exemption is not a loophole, it is the only way the ceiling stays
+// enforceable. Governance can lower max_commission_rate below a validator's
+// current rate -- and the validator complying with that is a decrease from above
+// the ceiling, which an unconditional check would refuse. The result would be a
+// validator permanently unable to obey the rule it is being held to.
+//
+// A rate that cannot be compared against the validator's current one is treated
+// as an increase: if the validator cannot be read, the SDK is about to reject
+// the message anyway, and the strict reading is the safe one.
+func (k msgServer) checkCommissionIncrease(ctx sdk.Context, valAddr string, newRate math.LegacyDec) error {
+	ceiling := k.MaxCommissionRate(ctx)
+	if !ceiling.IsPositive() || newRate.IsNil() || newRate.LTE(ceiling) {
+		return nil
+	}
+
+	bz, err := k.ValidatorAddressCodec().StringToBytes(valAddr)
+	if err == nil {
+		if validator, vErr := k.GetValidator(ctx, bz); vErr == nil &&
+			!validator.Commission.Rate.IsNil() &&
+			newRate.LT(validator.Commission.Rate) {
+			// Moving towards the ceiling from above it. Allowed.
+			return nil
+		}
+	}
+
+	return errorsmod.Wrapf(errortypes.ErrInvalidRequest,
+		"commission rate %s exceeds the chain maximum commission rate of %s; "+
+			"lowering a rate is always permitted, raising it above the maximum is not",
+		newRate, ceiling)
 }
 
 // Undelegate relays to the Cosmos SDK, then reports the unbonding.

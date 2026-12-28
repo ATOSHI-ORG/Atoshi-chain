@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/atoshi-chain/atoshi/v20/app"
-	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v21_2"
+	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v22_0_0"
 	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
 	atoshitypes "github.com/atoshi-chain/atoshi/v20/types"
@@ -186,21 +186,21 @@ func TestUpgradeWithMoreActiveValidatorsThanTheNewLimit(t *testing.T) {
 	require.NoError(t, err)
 	last, err := sk.GetLastValidators(ctx)
 	require.NoError(t, err)
-	require.Greater(t, len(last), int(v21_2.MaxValidatorsV2))
+	require.Greater(t, len(last), int(v22_0_0.MaxValidatorsV2))
 
 	var operators []string
 	for _, v := range genesis {
 		operators = append(operators, v.OperatorAddress)
 	}
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
-	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	plan := upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 
 	_, err = nw.App.BeginBlocker(ctx)
 	require.NoError(t, err)
 	limit, err := sk.MaxValidators(ctx)
 	require.NoError(t, err)
-	require.Equal(t, v21_2.MaxValidatorsV2, limit)
+	require.Equal(t, v22_0_0.MaxValidatorsV2, limit)
 
 	_, err = sk.EndBlocker(ctx)
 	require.NoError(t, err)

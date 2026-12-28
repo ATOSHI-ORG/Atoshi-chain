@@ -1,4 +1,4 @@
-package v21_2
+package v22_0_0
 
 import "cosmossdk.io/math"
 
@@ -13,4 +13,10 @@ var (
 
 	// V2DoubleSignSlashFraction sets double-sign self-bond slashing to 1% (#6).
 	V2DoubleSignSlashFraction = math.LegacyNewDecWithPrec(1, 2)
+
+	// ClawbackAtos is what v20.4 recovered from the replayed bridge message and
+	// returned to the migration pool without taking it off TotalBridgedIn. On
+	// 2026-12-29 mainnet's bridged-in minus bridged-out still exceeded what had
+	// left the pool by exactly this amount.
+	ClawbackAtos = math.NewIntWithDecimal(44_000_000, 18)
 )

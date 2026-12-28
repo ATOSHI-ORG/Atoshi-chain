@@ -1,4 +1,4 @@
-package v21_2_test
+package v22_0_0_test
 
 import (
 	"testing"
@@ -9,7 +9,7 @@ import (
 	stakingtypes "github.com/cosmos/cosmos-sdk/x/staking/types"
 	"github.com/stretchr/testify/require"
 
-	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v21_2"
+	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v22_0_0"
 	testkeyring "github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/keyring"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/network"
 	stakingkeeper "github.com/atoshi-chain/atoshi/v20/x/staking/keeper"
@@ -17,7 +17,7 @@ import (
 	validatorpolicytypes "github.com/atoshi-chain/atoshi/v20/x/validatorpolicy/types"
 )
 
-func TestV21_2UpgradeHandler(t *testing.T) {
+func TestV22_0_0UpgradeHandler(t *testing.T) {
 	kr := testkeyring.New(1)
 	nw := network.NewUnitTestNetwork(network.WithPreFundedAccounts(kr.GetAllAccAddrs()...))
 	ctx := nw.GetContext()
@@ -47,8 +47,8 @@ func TestV21_2UpgradeHandler(t *testing.T) {
 	}
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
 
-	// Trigger the registered v21.2 upgrade handler directly via UpgradeKeeper.
-	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	// Trigger the registered v22.0.0 upgrade handler directly via UpgradeKeeper.
+	plan := upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, app.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
 	require.NoError(t, app.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 
@@ -62,19 +62,19 @@ func TestV21_2UpgradeHandler(t *testing.T) {
 
 	sp, err := app.StakingKeeper.GetParams(ctx)
 	require.NoError(t, err)
-	require.Equal(t, v21_2.MaxValidatorsV2, sp.MaxValidators)
+	require.Equal(t, v22_0_0.MaxValidatorsV2, sp.MaxValidators)
 
 	slp, err := app.SlashingKeeper.GetParams(ctx)
 	require.NoError(t, err)
-	require.Equal(t, v21_2.V2DoubleSignSlashFraction, slp.SlashFractionDoubleSign)
+	require.Equal(t, v22_0_0.V2DoubleSignSlashFraction, slp.SlashFractionDoubleSign)
 
 	bp := app.BridgeAdapterKeeper.GetParams(ctx)
-	require.Equal(t, v21_2.V2AtosPerErc20, bp.AtosPerErc20)
+	require.Equal(t, v22_0_0.V2AtosPerErc20, bp.AtosPerErc20)
 	require.False(t, bp.Enabled)
 	require.False(t, bp.BridgeEnabled)
 	require.True(t, app.BridgeAdapterKeeper.IsBridgeOutQuotaEnabled(ctx))
-	require.Equal(t, v21_2.V2InitialLegacyReleaseCap, app.BridgeAdapterKeeper.GetGlobalLegacyReleaseCap(ctx))
+	require.Equal(t, v22_0_0.V2InitialLegacyReleaseCap, app.BridgeAdapterKeeper.GetGlobalLegacyReleaseCap(ctx))
 
 	tp := app.TokenomicsKeeper.GetParams(ctx)
-	require.Equal(t, v21_2.V2PriceBase, tp.PriceBase)
+	require.Equal(t, v22_0_0.V2PriceBase, tp.PriceBase)
 }

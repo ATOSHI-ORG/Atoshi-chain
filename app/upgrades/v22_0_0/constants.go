@@ -1,4 +1,4 @@
-package v21_2
+package v22_0_0
 
 const (
 	// UpgradeName is the on-chain governance upgrade plan name for the V2
@@ -7,7 +7,7 @@ const (
 	//
 	// Keep this the first quoted string in this file: tests/e2e/upgrade parses
 	// the first quoted string of every app/upgrades/*/constants.go as a version.
-	UpgradeName = "v21.2"
+	UpgradeName = "v22.0.0"
 
 	// MaxValidatorsV2 sets the active consensus validator cap (#4).
 	MaxValidatorsV2 uint32 = 27

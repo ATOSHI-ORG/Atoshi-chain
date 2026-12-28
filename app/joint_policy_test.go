@@ -25,7 +25,7 @@ import (
 
 	upgradetypes "cosmossdk.io/x/upgrade/types"
 	"github.com/atoshi-chain/atoshi/v20/app"
-	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v21_2"
+	"github.com/atoshi-chain/atoshi/v20/app/upgrades/v22_0_0"
 	stakingprecompile "github.com/atoshi-chain/atoshi/v20/precompiles/staking"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/factory"
 	"github.com/atoshi-chain/atoshi/v20/testutil/integration/evmos/grpc"
@@ -260,7 +260,7 @@ func upgradeWithCurrentValidatorsExcept(t *testing.T, nw *network.UnitTestNetwor
 	}
 	selfBondAll(t, nw.App, ctx, nw.GetBaseDenom())
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
-	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	plan := upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
 	require.NoError(t, nw.App.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 }
@@ -291,7 +291,7 @@ func TestJoint_UpgradeAbortsOnMissingValidatorAndOversizedList(t *testing.T) {
 	ctx := nw.GetContext()
 
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), []string{sdk.ValAddress(kr.GetAccAddr(0)).String()})
-	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	plan := upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
 	require.Error(t, nw.App.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 	require.False(t, nw.App.ValidatorPolicyKeeper.IsAdmissionEnabled(ctx))
@@ -308,7 +308,7 @@ func TestJoint_UpgradeAbortsOnMissingValidatorAndOversizedList(t *testing.T) {
 		operators = append(operators, sdk.ValAddress(ed25519.GenPrivKey().PubKey().Address()).String())
 	}
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
-	plan = upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	plan = upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
 	require.Error(t, nw.App.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 }
@@ -324,7 +324,7 @@ func upgradeWithCurrentValidators(t *testing.T, nw *network.UnitTestNetwork) {
 	}
 	selfBondAll(t, nw.App, ctx, nw.GetBaseDenom())
 	validatorpolicytypes.SetChainAdmissions(ctx.ChainID(), operators)
-	plan := upgradetypes.Plan{Name: v21_2.UpgradeName, Height: ctx.BlockHeight()}
+	plan := upgradetypes.Plan{Name: v22_0_0.UpgradeName, Height: ctx.BlockHeight()}
 	require.NoError(t, nw.App.UpgradeKeeper.ScheduleUpgrade(ctx, plan))
 	require.NoError(t, nw.App.UpgradeKeeper.ApplyUpgrade(ctx, plan))
 }

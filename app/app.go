@@ -148,7 +148,7 @@ import (
 	v20_3 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v20_3"
 	v20_4 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v20_4"
 	v20_5 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v20_5"
-	v21_2 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v21_2"
+	v22_0_0 "github.com/atoshi-chain/atoshi/v20/app/upgrades/v22_0_0"
 	srvflags "github.com/atoshi-chain/atoshi/v20/server/flags"
 	"github.com/atoshi-chain/atoshi/v20/x/erc20"
 	erc20keeper "github.com/atoshi-chain/atoshi/v20/x/erc20/keeper"
@@ -643,6 +643,16 @@ func NewAtoshi(
 	stakingKeeper.SetMinSelfDelegationSource(func(ctx sdk.Context) math.Int {
 		return app.TokenomicsKeeper.GetValidatorMinSelfDelegation(ctx)
 	})
+
+	// Wire the commission ceiling back into staking now that tokenomics holds
+	// the parameter. It has to be the pointer and it has to be before
+	// `app.StakingKeeper = *stakingKeeper` below: that assignment copies the
+	// struct, and the precompile takes its own copy from the field, so a copy
+	// made before this call would carry a nil source and silently enforce
+	// nothing. The direction is forced -- tokenomics is constructed with
+	// stakingKeeper above, so staking cannot receive tokenomics at
+	// construction.
+	stakingKeeper.SetCommissionCeilingKeeper(app.TokenomicsKeeper)
 
 	// After atox and tokenomics: the adapter releases into the ATOX conversion
 	// pool and reads what tier judgments authorized.
@@ -1770,14 +1780,14 @@ func (app *Atoshi) setupUpgradeHandlers() {
 		),
 	)
 
-	// v21.2: V2 10T token relaunch & security hardening (cleanly based on v20.5.0).
+	// v22.0.0: V2 10T token relaunch & security hardening (cleanly based on v20.5.0).
 	// Adds Hyperlane x/warp store, enables native ATOS contract guard, enables
 	// self-bond consensus power (max 27 validators) & 1% self-bond double-sign
 	// slashing into slash_pool, switches bridgeadapter to 1:1 peg + bridgeOutQuota,
 	// and updates tokenomics price_base to $0.0003.
 	app.UpgradeKeeper.SetUpgradeHandler(
-		v21_2.UpgradeName,
-		v21_2.CreateUpgradeHandler(
+		v22_0_0.UpgradeName,
+		v22_0_0.CreateUpgradeHandler(
 			app.mm, app.configurator,
 			app.AccountKeeper,
 			app.EvmKeeper,
@@ -1806,7 +1816,7 @@ func (app *Atoshi) setupUpgradeHandlers() {
 	var storeUpgrades *storetypes.StoreUpgrades
 
 	switch upgradeInfo.Name {
-	case v21_2.UpgradeName:
+	case v22_0_0.UpgradeName:
 		storeUpgrades = &storetypes.StoreUpgrades{
 			Added: []string{hlwarptypes.ModuleName, validatorpolicytypes.StoreKey},
 		}
