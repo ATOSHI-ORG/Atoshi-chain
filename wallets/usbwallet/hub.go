@@ -65,19 +65,19 @@ func NewLedgerHub() (*Hub, error) {
 		0x0001, /* Ledger Nano S */
 		0x0004, /* Ledger Nano X */
 		0x0005, /* Ledger Nano S Plus */
-		0x0006, /* Ledger Nano FTS */
+		0x0006, /* Ledger Stax / FTS */
+		0x0007, /* Ledger Flex */
+
+		// Modern Ledger OS (MMII) base product IDs: high byte identifies the
+		// device family, low byte is an interface bitmask (0x00, 0x11, 0x15, ...).
+		0x1000, /* Ledger Nano S (MMII) */
+		0x4000, /* Ledger Nano X (MMII) */
+		0x5000, /* Ledger Nano S Plus (MMII) */
+		0x6000, /* Ledger Stax (MMII) */
+		0x7000, /* Ledger Flex (MMII) */
 
 		0x0015, /* HID + U2F + WebUSB Ledger Blue */
-		0x1015, /* HID + U2F + WebUSB Ledger Nano S */
-		0x4015, /* HID + U2F + WebUSB Ledger Nano X */
-		0x5015, /* HID + U2F + WebUSB Ledger Nano S Plus */
-		0x6015, /* HID + U2F + WebUSB Ledger Nano FTS */
-
 		0x0011, /* HID + WebUSB Ledger Blue */
-		0x1011, /* HID + WebUSB Ledger Nano S */
-		0x4011, /* HID + WebUSB Ledger Nano X */
-		0x5011, /* HID + WebUSB Ledger Nano S Plus */
-		0x6011, /* HID + WebUSB Ledger Nano FTS */
 	}, 0xffa0, 0, newLedgerDriver)
 }
 
@@ -158,8 +158,12 @@ func (hub *Hub) refreshWallets() {
 
 	for _, info := range infos {
 		for _, id := range hub.productIDs {
+			// Match exact legacy ProductIDs, or modern Ledger MMII ProductIDs where the
+			// high byte identifies the device family (0x10xx..0x70xx) and the low byte
+			// is the active USB interface bitmask (e.g. Nano S+ OS 1.3+ reports 0x5000).
+			pidMatch := info.ProductID == id || (id >= 0x1000 && (id&0x00ff) == 0 && (info.ProductID&0xff00) == id)
 			// Windows and macOS use UsageID matching, Linux uses Interface matching
-			if info.ProductID == id && (info.UsagePage == hub.usageID || info.Interface == hub.endpointID) {
+			if pidMatch && (info.UsagePage == hub.usageID || info.Interface == hub.endpointID) {
 				devices = append(devices, info)
 				break
 			}
